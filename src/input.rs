@@ -12,11 +12,23 @@ pub struct MouseState {
     pub y: f32,
     pub down: bool,
 }
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum DragKind {
+    #[default]
+    Voice,
+    TempoDial,
+}
+
 #[derive(Default, Clone, Copy)]
 pub struct DragState {
     pub active: bool,
+    pub kind: DragKind,
     pub voice: usize,
     pub plane_z_world: f32,
+    pub start_bpm: f32,
+    pub start_uv_x: f32,
+    pub start_uv_y: f32,
+    pub moved: bool,
 }
 #[inline]
 pub fn ray_sphere(ray_origin: Vec3, ray_dir: Vec3, center: Vec3, radius: f32) -> Option<f32> {

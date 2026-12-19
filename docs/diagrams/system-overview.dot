@@ -51,7 +51,7 @@ digraph SystemOverview {
       label=<
         <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2">
           <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="17" COLOR="#1f5fbf"><B>BROWSER</B></FONT></TD></TR>
-          <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#496f9f">Desktop browser with WebGPU; no WebGL fallback.</FONT></TD></TR>
+          <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#496f9f">WebGPU-capable browser; no WebGL fallback.</FONT></TD></TR>
         </TABLE>
       >,
       labelloc=t, labeljust=l, color="#b9d8ff", fillcolor="#f5faff",
@@ -59,7 +59,7 @@ digraph SystemOverview {
     ];
 
     B1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Canvas</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">#app-canvas: WebGPU surface +<BR/>pointer / keyboard target</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
-    B2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Overlay DOM</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">start / help panel, hint readout</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
+    B2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Overlay DOM</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">help panel, ? button, hint &amp; tooltips</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
     B3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Speakers</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">AudioContext.destination</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
   }
 
@@ -78,11 +78,11 @@ digraph SystemOverview {
 
     A1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>wasm_app::start</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">entry: build graph, wire input</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
     A2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Input → command queue</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">events::command (host-tested map)</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
-    A7 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Audio scheduler</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">setInterval; audio clock, lookahead</FONT></TD></TR></TABLE>>, fillcolor="#e6fffb:#ffffff", color="#0f766e", penwidth=3.0];
+    A7 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Audio scheduler</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">Web Worker; audio clock, lookahead</FONT></TD></TR></TABLE>>, fillcolor="#e6fffb:#ffffff", color="#0f766e", penwidth=3.0];
     A3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Frame loop</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">requestAnimationFrame; ordered systems</FONT></TD></TR></TABLE>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00", penwidth=3.0];
     A4 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Music engine</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">core: seeded, deterministic</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
     A5 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Web Audio graph</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">voices, panners, FX buses</FONT></TD></TR></TABLE>>, fillcolor="#e6fffb:#ffffff", color="#0f766e"];
-    A6 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>WebGPU renderer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">waves + bloom + post (WGSL)</FONT></TD></TR></TABLE>>, fillcolor="#f5f3ff:#ffffff", color="#7c3aed"];
+    A6 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>WebGPU renderer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">waves + 3D controls + bloom + post</FONT></TD></TR></TABLE>>, fillcolor="#f5f3ff:#ffffff", color="#7c3aed"];
 
     A1 -> A7 [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">start scheduler</FONT></TD></TR></TABLE>>];
     A1 -> A3 [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">start RAF</FONT></TD></TR></TABLE>>];
@@ -108,7 +108,7 @@ digraph SystemOverview {
       style="rounded,filled", penwidth=1.8, margin=22
     ];
 
-    H1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Worker</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">worker.js: serves dist/ with<BR/>cache-control + SPA routing</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
+    H1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Worker + _headers</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">worker.js: serves dist/ with<BR/>CSP, cache-control &amp; SPA routing</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
   }
 
   // ---- Cross-cluster edges ----

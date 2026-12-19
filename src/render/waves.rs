@@ -6,6 +6,12 @@ pub(crate) struct VoicePacked {
 
 #[repr(C)]
 #[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct RipplePacked {
+    pub(crate) uv_t0_amp: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct WavesUniforms {
     pub(crate) resolution: [f32; 2],
     pub(crate) time: f32,
@@ -14,9 +20,7 @@ pub(crate) struct WavesUniforms {
     pub(crate) swirl_uv: [f32; 2],
     pub(crate) swirl_strength: f32,
     pub(crate) swirl_active: f32,
-    pub(crate) ripple_uv: [f32; 2],
-    pub(crate) ripple_t0: f32,
-    pub(crate) ripple_amp: f32,
+    pub(crate) ripples: [RipplePacked; 4],
     // Music-driven scene colour: [hue_shift, warmth, _, _] (vec4 keeps 16-byte alignment).
     pub(crate) harmony: [f32; 4],
 }

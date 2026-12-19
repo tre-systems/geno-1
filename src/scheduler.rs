@@ -1,10 +1,11 @@
-use crate::audio::{self, ActiveNote};
-use crate::core::{MusicEngine, VoiceIndex};
+use crate::audio::{self, ActiveNote, NoteParams};
+use crate::core::{AdsrEnvelope, MusicEngine, VoiceIndex};
+use js_sys::{Object, Reflect};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use wasm_bindgen::closure::Closure;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use web_sys as web;
 
 const INTERVAL_MS: i32 = 25;
@@ -16,9 +17,8 @@ const ANCHOR_OFFSET_SEC: f64 = 0.06;
 /// match the sound.
 pub type PulseQueue = Rc<RefCell<VecDeque<(VoiceIndex, f64, f32, f32)>>>;
 
-/// Lookahead audio scheduler. Runs on a `setInterval` (off the render frame) and
-/// schedules eighth-note grid steps ahead on the AudioContext clock, so timing is
-/// sample-accurate and independent of the frame rate.
+/// Lookahead audio scheduler. Driven by a dedicated Web Worker timer (with a
+/// `setInterval` fallback) so background-tab throttling does not make scheduling choppy.
 pub struct AudioScheduler {
     engine: Rc<RefCell<MusicEngine>>,
     paused: Rc<RefCell<bool>>,
@@ -65,28 +65,32 @@ impl AudioScheduler {
             self.next_note_time = now + ANCHOR_OFFSET_SEC;
             return;
         }
-        // First run, or we fell behind (e.g. a backgrounded tab throttled the timer):
-        // re-anchor instead of catching up with a burst of past notes.
+        // First run, or we fell behind (e.g. tab suspension): re-anchor instead of
+        // catching up with a burst of past notes.
         if self.next_note_time < now {
             self.next_note_time = now + ANCHOR_OFFSET_SEC;
         }
 
         while self.next_note_time < now + LOOKAHEAD_SEC {
             let mut events = Vec::new();
-            let step_sec = {
+            let (step_sec, fm_params) = {
                 let mut eng = self.engine.borrow_mut();
                 eng.step(&mut events);
-                eng.params.bpm.eighth_step_seconds().max(0.01)
+                (eng.step_seconds().max(0.01), eng.fm_preset.params())
             };
             for ev in &events {
                 let waveform = self.engine.borrow().configs[ev.voice.0].waveform;
                 audio::spawn_note(
                     &self.audio_ctx,
-                    waveform,
-                    ev.freq,
-                    ev.velocity,
-                    ev.duration_sec as f64,
-                    self.next_note_time,
+                    NoteParams {
+                        waveform,
+                        freq: ev.freq,
+                        velocity: ev.velocity,
+                        duration_sec: ev.duration_sec as f64,
+                        at_time: self.next_note_time,
+                        envelope: AdsrEnvelope::AMBIENT,
+                        fm: fm_params,
+                    },
                     &self.voice_gains[ev.voice.0],
                     &self.delay_sends[ev.voice.0],
                     &self.reverb_sends[ev.voice.0],
@@ -104,10 +108,59 @@ impl AudioScheduler {
     }
 }
 
-/// Start the scheduler on a `setInterval`. The timer keeps running (coarsely) in
-/// background tabs, unlike `requestAnimationFrame`.
+/// Start the scheduler from `./scheduler-worker.js`, falling back to `window.setInterval`
+/// if Web Workers cannot be constructed in the current host environment.
 pub fn start(scheduler: AudioScheduler) {
     let scheduler = Rc::new(RefCell::new(scheduler));
+    if start_worker_timer(&scheduler) {
+        log::info!("[scheduler] worker timer active ({INTERVAL_MS}ms)");
+        return;
+    }
+    log::warn!("[scheduler] worker unavailable; using setInterval fallback ({INTERVAL_MS}ms)");
+    start_interval_fallback(scheduler);
+}
+
+fn start_worker_timer(scheduler: &Rc<RefCell<AudioScheduler>>) -> bool {
+    let Ok(worker) = web::Worker::new("./scheduler-worker.js") else {
+        return false;
+    };
+    let sched_tick = scheduler.clone();
+    let on_msg = Closure::wrap(Box::new(move |_ev: web::MessageEvent| {
+        sched_tick.borrow_mut().tick();
+    }) as Box<dyn FnMut(web::MessageEvent)>);
+    worker.set_onmessage(Some(on_msg.as_ref().unchecked_ref()));
+    on_msg.forget();
+
+    // Fall back transparently if the worker script fails to load at runtime.
+    let sched_err = scheduler.clone();
+    let fallback_started = Rc::new(RefCell::new(false));
+    let on_err = Closure::wrap(Box::new(move |_ev: web::Event| {
+        let mut started = fallback_started.borrow_mut();
+        if !*started {
+            *started = true;
+            log::warn!("[scheduler] worker error; switching to setInterval fallback");
+            start_interval_fallback(sched_err.clone());
+        }
+    }) as Box<dyn FnMut(web::Event)>);
+    worker.set_onerror(Some(on_err.as_ref().unchecked_ref()));
+    on_err.forget();
+
+    let msg = Object::new();
+    _ = Reflect::set(&msg, &"cmd".into(), &"start".into());
+    _ = Reflect::set(
+        &msg,
+        &"intervalMs".into(),
+        &JsValue::from_f64(INTERVAL_MS as f64),
+    );
+    if worker.post_message(&msg).is_err() {
+        return false;
+    }
+    // Keep the Worker alive for the lifetime of the page.
+    Box::leak(Box::new(worker));
+    true
+}
+
+fn start_interval_fallback(scheduler: Rc<RefCell<AudioScheduler>>) {
     let closure = Closure::wrap(Box::new(move || {
         scheduler.borrow_mut().tick();
     }) as Box<dyn FnMut()>);

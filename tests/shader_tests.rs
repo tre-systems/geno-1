@@ -15,6 +15,7 @@ fn validate(src: &str, name: &str) {
 
 #[test]
 fn shaders_parse_and_validate() {
+    validate(include_str!("../shaders/controls.wgsl"), "controls.wgsl");
     validate(include_str!("../shaders/waves.wgsl"), "waves.wgsl");
     validate(include_str!("../shaders/post.wgsl"), "post.wgsl");
 }

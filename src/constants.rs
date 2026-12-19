@@ -59,10 +59,7 @@ pub const ENGINE_DRAG_MAX_RADIUS: f32 = 1.0;
 pub const BLOOM_STRENGTH: f32 = 1.05;
 pub const BLOOM_THRESHOLD: f32 = 0.54;
 
-// Click-to-note mapping (pointer tap on empty space)
-// Pitch spans CLICK_NOTE_MIDI_SPAN semitones across the canvas width from a base.
-pub const CLICK_NOTE_BASE_MIDI: f32 = 60.0;
-pub const CLICK_NOTE_MIDI_SPAN: f32 = 24.0;
+// Click-to-note mapping (pointer tap on empty space; pitch is quantised to the active scale)
 pub const CLICK_VEL_BASE: f32 = 0.16;
 pub const CLICK_VEL_SPAN: f32 = 0.32;
 pub const CLICK_DUR_BASE_SEC: f64 = 0.35;

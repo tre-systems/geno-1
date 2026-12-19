@@ -14,31 +14,43 @@
 </div>
 
 Geno-1 is a generative audiovisual sound sculpture built with Rust + WebAssembly + WebGPU + WebAudio.
-Three spatialised voices improvise inside a pointer-driven swirl field and click ripples, now extended
-as **Drift Lattice**: a deterministic composed piece with a sustained pad, sub, brown-weighted noise bed,
-dark starfield, shimmer, offline mastering, and synchronized video production. It is the foundational Geno instrument;
-its sibling [Geno-2](https://github.com/tre-systems/geno-2) takes the same stack in a different artistic
-direction.
+Three spatialised voices improvise inside a pointer-driven swirl field and click ripples, and the same
+engine drives **Drift Lattice**: a deterministic composed piece with a sustained pad, sub,
+brown-weighted noise bed, dark starfield, shimmer, offline mastering, and synchronized video
+production. It is the foundational Geno instrument; its sibling
+[Geno-2](https://github.com/tre-systems/geno-2) takes the same stack in a different artistic direction.
 
 - Live: [https://geno-1.tre.systems/](https://geno-1.tre.systems/)
 - [Buy me a coffee](https://ko-fi.com/N4N31DPNUS)
 
 ## Highlights
 
-- Three-voice generative engine (sine / saw / triangle) on an eighth-note grid, with per-voice
-  trigger probability, octave offset, and note duration.
+- Three-voice generative engine (sine / triangle) on configurable rhythm grids (1/8, 1/16, 1/8T,
+  1/8.), with per-voice trigger probability, octave offset, note duration, optional 16-step pattern
+  memory (`Free`, `Loop`, `Evolve`), optional gradual harmonic drift (`K`), and optional FM synthesis
+  presets (`Off`, `Warm Bell`, `Glass`, `Deep`).
 - Drift Lattice composed-piece mode: one seed drives a five-section arc of tempo, just-tuned harmony,
   voice positions, scripted swirl, ripples, and the matching offline-rendered audio.
-- Full diatonic mode set (`A`–`G` roots, Ionian through Locrian) plus microtonal tunings: global
-  ±200¢ detune and 19/24/31-TET pentatonic scales.
-- Spatial audio: per-voice HRTF panners feed a shared convolution reverb, feedback delay, and saturation
-  bus; a continuous pad/sub/brown-noise/star/shimmer layer gives the piece its long-form body, with
-  slow analog-style pad drift, softer note envelopes, darker upper bands, broad mid-scooped tonal
-  paths, and seed-shaped drive/wetness so the export avoids sterile oscillator precision.
-- WebGPU wave field: layered noise sheets with voice-reactive displacement, a pointer-driven swirl
-  with inertial physics, and click ripples — with a palette that follows the current key and mode.
+- Full diatonic mode set (`A`–`G` roots, Ionian through Locrian) plus microtonal and just tunings:
+  global ±200¢ detune, 19/24/31-TET pentatonic scales, `Drift Just Pentatonic`, and `Drift Dorian Just`.
+- Spatial audio: per-voice dual highpass/lowpass filters, ADSR envelopes, and HRTF panners feed a
+  shared convolution reverb, feedback delay, and saturation bus; a continuous
+  pad/sub/brown-noise/star/shimmer layer gives the piece its long-form body.
+- Dedicated Web Worker lookahead scheduler (`scheduler-worker.js`) with a `setInterval` fallback keeps
+  background-tab timing smooth; empty-space clicks quantise to the active scale, root, and detune
+  and schedule immediately on the audio clock with a snappy click envelope.
+- Interactive in-scene 3D controls and spatial mixing visuals rendered in HDR before bloom: play/pause
+  orb, rotary tempo dial, regenerate trigger, scale/tuning prism selector, hover tooltips, drag
+  boundary, distance-scaled voice spheres with note-triggered embers, listener tether lines, and a
+  corner `?` help button for touch devices (all automatically hidden during composed-piece capture;
+  voice spread adapts smoothly on portrait screens).
+- WebGPU wave field: layered noise sheets with voice-reactive displacement, dynamic per-voice point
+  lighting, a pointer-driven swirl with inertial physics, and a 4-slot multi-ripple ring buffer — with
+  a palette that follows the current key and mode.
 - HDR post-processing: bright-pass bloom, separable blur, ACES tonemap, vignette, and film grain.
-- Host-tested core (50 tests) plus a headless browser smoke test; `clippy -D warnings` clean.
+- Host-tested core (62 tests including cent-level tuning accuracy and WGSL `naga` validation) plus a
+  headless browser suite with SwiftShader WebGPU, `_headers`/`worker.js` policy checks, and
+  deterministic offline-audio verification; `clippy -D warnings` clean.
 
 ## Stack
 
@@ -67,20 +79,29 @@ time — with OK, ×, or `H` — starts playback.
 - `←` / `→`: tempo (BPM, clamped 40–240)
 - `↑` / `↓`: master volume
 - `M`: mute / unmute master
+- `X`: cycle FM timbre preset (`Off`, `Warm Bell`, `Glass`, `Deep`)
+- `Q`: cycle rhythm grid (`1/8`, `1/16`, `1/8T`, `1/8.`)
+- `L`: cycle 16-step pattern memory (`Free`, `Loop`, `Evolve`)
+- `J`: toggle `Drift Just Pentatonic` / `Drift Dorian Just`
+- `K`: toggle gradual harmonic drift (periodic fifth / neighbouring-mode modulation)
+- `[` / `]`: darken / brighten per-voice lowpass filters
 - `Enter` / `Esc`: enter / exit fullscreen
-- `H`: toggle the help panel
+- `H` (or top-right `?` button): toggle the help panel
 
-**Pointer**
+**In-scene 3D controls & Pointer**
 
-- Click empty space: play a one-shot note (pitch from horizontal position, velocity from vertical) and spawn a ripple
-- Click a voice: toggle mute
-- `Alt`+click a voice: solo
-- `Shift`+click a voice: reseed that voice's sequence
-- Drag a voice: reposition it on the floor plane; spatial audio follows
+- Bottom control orbs (hover for tooltip; hidden during composed-piece capture):
+  - **Play / Pause orb**: warm pulsing amber when playing, calm blue when paused
+  - **Tempo dial**: drag vertically (40–240 BPM) or tap to step tempo
+  - **Regenerate orb**: reseed all voices and clear pattern memory
+  - **Tuning prism**: click to cycle all live modes, N-TET, and just tunings (`Shift`+click reverses)
+- Click empty space: play an immediate low-latency note quantised to the active scale, root, and detune (pitch from horizontal position, velocity from vertical) and spawn a ripple
+- Click a voice: toggle mute (`Alt`+click solos, `Shift`+click reseeds)
+- Drag a voice: reposition it inside the spatial boundary; HRTF panning, reverb/delay sends, and filters follow
 - Move the pointer: drive the swirl distortion field
 
-Touch drives the pointer actions: tap to play a note, drag to stir the field. The keyboard controls
-have no on-screen equivalent, so on a touch-only device the help panel cannot be reopened once closed.
+Touch drives all three voices (compressed onto portrait screens while preserving full stereo pan),
+the four bottom control orbs, and the top-right `?` help button.
 
 ## Requirements
 
@@ -132,28 +153,35 @@ npm run setup   # or: git config core.hooksPath .githooks
 
 Deployed to Cloudflare Workers as static assets.
 
-- Build: `npm run build` — populates `dist/` with `index.html`, `favicon.svg`, and
-  `pkg/{app_web.js, app_web_bg.wasm, env.js}`
+- Build: `npm run build` — compiles release WASM (`wasm-pack`), stamps `pkg/env.js` and
+  `pkg/sentry-config.js`, runs `scripts/assemble-dist.mjs` to populate `dist/` (including
+  `scheduler-worker.js` and `_headers` without leaking raw `wasm-pack` metadata), and runs
+  `scripts/verify-build.mjs` to assert required artifacts, policies, metadata, and the WASM size budget.
 - Discovery: the HTML provides canonical and social metadata; `robots.txt` and `sitemap.xml`
   are static build assets. `social-preview.png` reuses `docs/screenshot.png`. Browser tests
-  serve `dist/` and verify these assets and their content types.
+  serve `dist/` and verify these assets, `scheduler-worker.js`, and their content types.
 - Deploy: `npx --yes wrangler deploy` (config in `wrangler.toml`)
-- `worker.js` sets cache-control headers; `pkg/env.js` carries a git-SHA version that `index.html`
-  appends to the wasm entry (`app_web.js?v=<version>`) for deterministic cache-busting.
+- `_headers` and `worker.js` align on security headers (CSP with `worker-src 'self'`, nosniff, HSTS)
+  and cache-control (`no-cache` for HTML, `pkg/env.js`, `pkg/sentry-config.js`, and
+  `scheduler-worker.js`; immutable caching for `pkg/app_web.js` and `pkg/app_web_bg.wasm`, which
+  `index.html` imports with `?v=<version>`).
 
 CI (`.github/workflows/ci.yml`) runs `npm run check` on every push/PR and deploys on push to `main`
 when `CLOUDFLARE_DEPLOY_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are configured.
 
 ## Project Structure
 
-- `src/core/music.rs` — generative music engine (voices, scales, scheduling)
-- `src/audio.rs` — WebAudio graph and spatial routing
-- `src/render.rs`, `src/render/` — WebGPU pipeline (waves, bloom, post-processing, targets)
-- `src/events/` — keyboard and pointer input
-- `src/frame.rs` — animation loop, swirl physics, FX modulation
+- `src/core/music.rs`, `src/core/synth.rs`, `src/core/controls.rs` — generative music engine,
+  ADSR/FM/filter/grid/pattern-memory types, and shared 3D control geometry
+- `src/audio/` — modular WebAudio graph (`mod.rs`, `dsp.rs`, `buses.rs`, `voices.rs`, `synth.rs`)
+- `src/scheduler.rs`, `scheduler-worker.js` — Web Worker lookahead scheduler (with `setInterval` fallback)
+- `src/render.rs`, `src/render/` — WebGPU pipeline (waves, controls/spatial overlay, bloom, post, targets)
+- `src/events/` — keyboard and pointer input (direct low-latency click-to-play + 3D control picking)
+- `src/frame/` — modular animation loop (`mod.rs`, `state.rs`, `commands.rs`, `systems.rs`)
 - `src/wasm_app.rs` — WASM entry point and initialisation
-- `shaders/` — WGSL shaders (`waves.wgsl`, `post.wgsl`)
-- `index.html`, `worker.js`, `wrangler.toml` — web front-end and deployment
+- `shaders/` — WGSL shaders (`waves.wgsl`, `controls.wgsl`, `post.wgsl`)
+- `scripts/assemble-dist.mjs`, `scripts/verify-build.mjs` — clean deploy assembly and artifact/policy checks
+- `index.html`, `_headers`, `worker.js`, `wrangler.toml` — web front-end and deployment
 
 ## Docs
 

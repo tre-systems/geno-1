@@ -14,7 +14,7 @@ digraph FramePipeline {
     label=<
       <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">
         <TR><TD><FONT POINT-SIZE="34"><B>Scheduler &amp; Frame Loops</B></FONT></TD></TR>
-        <TR><TD><FONT POINT-SIZE="15" COLOR="#4e7a61">Two loops: a setInterval audio scheduler (audio clock) and the requestAnimationFrame render frame.</FONT></TD></TR>
+        <TR><TD><FONT POINT-SIZE="15" COLOR="#4e7a61">Two loops: a Web Worker audio scheduler (audio clock) and the requestAnimationFrame render frame.</FONT></TD></TR>
       </TABLE>
     >,
     labelloc=t,
@@ -53,7 +53,7 @@ digraph FramePipeline {
       labelloc=t, labeljust=l, color="#b8e5c8", fillcolor="#f4fbf6", style="rounded,filled", penwidth=1.8, margin=18
     ];
     K [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>keydown</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">command_for_key</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
-    P [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>pointer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">voice click, play, drag, ripple</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
+    P [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>pointer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">3D controls, voices, drag, click</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
     Q [label=<<B>Command queue</B>>, shape=cylinder, fillcolor="#eaf8ef:#ffffff", color="#22865a", height=0.85];
     K -> Q;
     P -> Q;
@@ -64,14 +64,14 @@ digraph FramePipeline {
     graph [
       label=<
         <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2">
-          <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16" COLOR="#0f766e"><B>AUDIO SCHEDULER  (setInterval, audio clock)</B></FONT></TD></TR>
+          <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16" COLOR="#0f766e"><B>AUDIO SCHEDULER  (Web Worker timer, audio clock)</B></FONT></TD></TR>
           <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#357a74">Schedules each note at its exact AudioContext time ~0.15 s ahead.</FONT></TD></TR>
         </TABLE>
       >,
       labelloc=t, labeljust=l, color="#99d5cf", fillcolor="#f0fdfa", style="rounded,filled", penwidth=1.8, margin=18
     ];
     SS [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>engine.step</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">one grid step → notes</FONT></TD></TR></TABLE>>, fillcolor="#e6fffb:#ffffff", color="#0f766e"];
-    SN [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>spawn_note</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">schedule at audio time</FONT></TD></TR></TABLE>>, fillcolor="#e6fffb:#ffffff", color="#0f766e"];
+    SN [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>spawn_note</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">audio clock + direct clicks</FONT></TD></TR></TABLE>>, fillcolor="#e6fffb:#ffffff", color="#0f766e"];
     SS -> SN;
   }
 
@@ -88,11 +88,13 @@ digraph FramePipeline {
     ];
     F1 [label=<<B>apply_input_commands</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F2 [label=<<B>update_pulses</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
+    FC [label=<<B>update_controls_ui</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F3 [label=<<B>update_swirl_and_fx</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F4 [label=<<B>update_spatial_audio</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
+    FS [label=<<B>update_sculpture_audio</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F5 [label=<<B>update_ambient</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F6 [label=<<B>render_scene</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
-    F1 -> F2 -> F3 -> F4 -> F5 -> F6;
+    F1 -> F2 -> FC -> F3 -> F4 -> FS -> F5 -> F6;
   }
 
   // ---- Shared state / resources ----
@@ -113,8 +115,8 @@ digraph FramePipeline {
   SN -> NP [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">track</FONT></TD></TR></TABLE>>];
   SN -> PQ [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">timed pulse</FONT></TD></TR></TABLE>>];
   PQ -> F2 [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">fire when due</FONT></TD></TR></TABLE>>];
-  F3 -> AU [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">reverb / delay / saturation</FONT></TD></TR></TABLE>>, constraint=false];
-  F4 -> AU [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">panner + sends</FONT></TD></TR></TABLE>>, constraint=false];
+  F4 -> AU [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">panner + sends + filters</FONT></TD></TR></TABLE>>, constraint=false];
+  FS -> AU [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">pad / sub / fx buses</FONT></TD></TR></TABLE>>, constraint=false];
   F5 -> G [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#dfe3e9" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#6b7280">ambient clear</FONT></TD></TR></TABLE>>, style=dashed, color="#6b7280", fontcolor="#6b7280", constraint=false];
   F6 -> G [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">swirl, ripple, render</FONT></TD></TR></TABLE>>];
   NP -> AU [style=dashed, color="#6b7280", constraint=false];

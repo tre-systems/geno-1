@@ -52,6 +52,8 @@ web-sys = { version = "0.3", features = [
   "BiquadFilterNode",
   "BiquadFilterType",
   "DynamicsCompressorNode",
+  "Worker",
+  "MessageEvent",
 ] }
 wgpu = { version = "24.0", features = ["webgpu"] }
 glam = "0.27"

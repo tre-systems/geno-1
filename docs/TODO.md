@@ -3,31 +3,9 @@
 Forward-looking work, roughly in priority order. Current behaviour and architecture are described in
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-## In-scene controls
-
-- Add interactive 3D control objects so the instrument is playable without the keyboard:
-  - Play/pause orb with colour-coded state.
-  - Tempo dial (drag to change BPM).
-  - Regenerate control to reseed all voices.
-  - Scale/tuning selector as in-scene geometry.
-- Hover and click feedback: glow, scale, ripple.
-- Spatial mixing visuals: visible voice objects, connection lines to the listener, distance-based
-  size/brightness, and a clear drag boundary.
-
 ## Audio engine
 
-- Synthesis depth: optional FM synthesis, per-voice ADSR envelopes, per-voice lowpass/highpass with
-  cutoff automation.
-- Generation: configurable scheduling grid (16th notes, triplets, dotted rhythms); pattern memory so
-  voices vary previous sequences; gradual key modulation between related keys.
-- Expose the composed-piece just Dorian / just pentatonic scales in the live tuning selector if they
-  become useful performance controls.
 - AudioWorklet path for sample-accurate synthesis.
-- Continuous background-tab audio: drive the scheduler from a Web Worker timer. `setInterval` throttles
-  to ~1 Hz when the tab is hidden, so the lookahead scheduler currently goes choppy (not silent) in the
-  background; a worker timer keeps it smooth.
-- Lower click-to-play latency: schedule click notes immediately on the audio clock instead of via the
-  one-frame input command queue.
 
 ## Optional production workflow
 
@@ -47,8 +25,6 @@ These proposals need a selected piece or performance before implementation.
   remaining tuning groups; until something varies it at runtime, it is indirection ahead of need.
 - Generalise beyond three hardcoded voices — the count is baked into the WGSL uniform (`[VoicePacked; 3]`)
   and the pulse arrays (`[f32; 3]`). Needs a dynamic uniform array + `Vec`-based pulses.
-- Decompose `FrameContext` (34 fields) into focused sub-states (audio, render, interaction) that systems
-  borrow explicitly.
 - Capture/restore engine + RNG state for deterministic session replay.
 - Extract initialisation and WebGPU pipeline builders into focused submodules.
 - Add rustdoc with examples for the public API surface.
@@ -56,8 +32,6 @@ These proposals need a selected piece or performance before implementation.
 ## Visuals
 
 - Configurable bloom intensity/threshold.
-- Note-triggered particle effects.
-- Dynamic per-voice lighting cast into the scene.
 - Optional shader-based spectrum/waveform display.
 - Adaptive quality that reduces effects on lower-end GPUs.
 
@@ -69,8 +43,6 @@ These proposals need a selected piece or performance before implementation.
 
 ## Testing & docs
 
-- Verify cent-level accuracy across all tuning systems.
-- Extend the headless test to change tempo and assert the hint reflects the new BPM.
 - Add `criterion` benchmarks for the pure engine to inform synthesis / scheduling decisions.
 - Migrate the browser smoke test from Puppeteer to Playwright (consistency with the other projects;
   enables visual / snapshot tests).

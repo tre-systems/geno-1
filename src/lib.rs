@@ -1,3 +1,10 @@
+//! **Geno-1** (`app-web`) — a generative ambient audiovisual instrument built with
+//! Rust, WebAssembly, WebGPU (`wgpu`), and Web Audio.
+//!
+//! Host-testable domain modules ([`core`], [`events`], [`input`], [`mastering`]) compile
+//! on native targets for unit testing and offline mastering verification; browser-facing
+//! subsystems (`audio`, `render`, `frame`, `scheduler`, `wasm_app`) are gated to `wasm32`.
+
 pub mod core;
 pub mod events;
 pub mod input;

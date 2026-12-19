@@ -65,7 +65,6 @@ struct InitParts {
 
 async fn build_audio_and_engine() -> anyhow::Result<InitParts> {
     let audio_ctx = web::AudioContext::new().map_err(|e| anyhow::anyhow!("{:?}", e))?;
-    _ = audio_ctx.resume();
     let listener = audio_ctx.listener();
     listener.set_position(0.0, 0.0, 1.5);
 
@@ -114,6 +113,22 @@ fn wire_overlay_buttons(audio_ctx: &web::AudioContext, paused: &Rc<RefCell<bool>
         };
         dismiss("overlay-ok");
         dismiss("overlay-close");
+    }
+}
+
+fn wire_help_button(
+    audio_ctx: &web::AudioContext,
+    queue: &Rc<RefCell<VecDeque<events::InputCommand>>>,
+) {
+    if let Some(doc) = dom::window_document() {
+        let audio_ctx = audio_ctx.clone();
+        let queue = queue.clone();
+        dom::add_click_listener(&doc, "help-toggle", move || {
+            _ = audio_ctx.resume();
+            queue
+                .borrow_mut()
+                .push_back(events::InputCommand::ToggleHelp);
+        });
     }
 }
 
@@ -211,6 +226,8 @@ async fn init() -> anyhow::Result<()> {
                 let delay_sends = Rc::new(routing.delay_sends);
                 let reverb_sends = Rc::new(routing.reverb_sends);
                 let voice_panners = routing.voice_panners;
+                let voice_lowpasses = routing.voice_lowpasses;
+                let voice_highpasses = routing.voice_highpasses;
                 let voice_gains = Rc::new(routing.voice_gains);
 
                 // Initialize WebGPU
@@ -252,19 +269,31 @@ async fn init() -> anyhow::Result<()> {
                 // ---------------- Interaction state ----------------
                 let mouse_state = Rc::new(RefCell::new(input::MouseState::default()));
                 let hover_index = Rc::new(RefCell::new(None::<usize>));
+                let hover_control = Rc::new(RefCell::new(None::<crate::core::ControlId>));
                 let drag_state = Rc::new(RefCell::new(input::DragState::default()));
 
-                // Keyboard controls
+                // Keyboard controls and corner touch help toggle
                 events::wire_global_keydown(input_queue.clone(), audio_ctx.clone());
+                wire_help_button(&audio_ctx, &input_queue);
 
-                // Pointer handlers (move/down/up)
+                // Pointer handlers (move/down/up) with direct low-latency click-to-play audio
                 events::wire_input_handlers(events::InputWiring {
                     canvas: canvas_for_click_inner.clone(),
                     engine: engine.clone(),
+                    composition: composition.clone(),
                     mouse_state: mouse_state.clone(),
                     hover_index: hover_index.clone(),
+                    hover_control: hover_control.clone(),
                     drag_state: drag_state.clone(),
                     queue: input_queue.clone(),
+                    audio: events::pointer::ClickAudioTarget {
+                        audio_ctx: audio_ctx.clone(),
+                        voice_gains: voice_gains.clone(),
+                        delay_sends: delay_sends.clone(),
+                        reverb_sends: reverb_sends.clone(),
+                        active_notes: active_notes.clone(),
+                        pending_pulses: pending_pulses.clone(),
+                    },
                 });
 
                 RUNTIME.with(|runtime| {
@@ -282,42 +311,58 @@ async fn init() -> anyhow::Result<()> {
                     engine: engine.clone(),
                     paused: paused.clone(),
                     input_queue: input_queue.clone(),
-                    pulses: pulses.clone(),
-                    canvas: canvas_for_click_inner.clone(),
-                    mouse: mouse_state.clone(),
-                    audio_ctx: audio_ctx.clone(),
-                    master_gain: master_gain.clone(),
-                    listener: listener_for_tick.clone(),
-                    voice_gains: voice_gains.clone(),
-                    delay_sends: delay_sends.clone(),
-                    reverb_sends: reverb_sends.clone(),
-                    voice_panners,
-                    reverb_wet: reverb_wet.clone(),
-                    delay_wet: delay_wet.clone(),
-                    delay_feedback: delay_feedback.clone(),
-                    sat_pre: sat_pre.clone(),
-                    sat_wet: sat_wet.clone(),
-                    sat_dry: sat_dry.clone(),
-                    sculpture: sculpture.clone(),
-                    analyser: analyser.clone(),
-                    analyser_buf: analyser_buf.clone(),
-                    gpu,
-                    pending_ripple: None,
-                    last_instant: Instant::now(),
-                    prev_uv: [0.5, 0.5],
-                    swirl_energy: 0.0,
-                    swirl_pos: [0.5, 0.5],
-                    swirl_vel: [0.0, 0.0],
-                    swirl_initialized: false,
-                    pulse_energy: [0.0, 0.0, 0.0],
-                    voice_pitch: [0.0, 0.0, 0.0],
-                    config: constants::Config::default(),
-                    active_notes: active_notes.clone(),
-                    pending_pulses: pending_pulses.clone(),
-                    composition: composition.clone(),
-                    composition_time: composition_time.clone(),
-                    composition_moment: None,
-                    composition_ripple_index: 0,
+                    audio: frame::AudioFrameState {
+                        audio_ctx: audio_ctx.clone(),
+                        master_gain: master_gain.clone(),
+                        listener: listener_for_tick.clone(),
+                        voice_gains: voice_gains.clone(),
+                        voice_lowpasses,
+                        voice_highpasses,
+                        delay_sends: delay_sends.clone(),
+                        reverb_sends: reverb_sends.clone(),
+                        voice_panners,
+                        reverb_wet: reverb_wet.clone(),
+                        delay_wet: delay_wet.clone(),
+                        delay_feedback: delay_feedback.clone(),
+                        sat_pre: sat_pre.clone(),
+                        sat_wet: sat_wet.clone(),
+                        sat_dry: sat_dry.clone(),
+                        sculpture: sculpture.clone(),
+                        analyser: analyser.clone(),
+                        analyser_buf: analyser_buf.clone(),
+                    },
+                    interaction: frame::InteractionState {
+                        canvas: canvas_for_click_inner.clone(),
+                        mouse: mouse_state.clone(),
+                        hover_index: hover_index.clone(),
+                        hover_control: hover_control.clone(),
+                        drag_state: drag_state.clone(),
+                        prev_uv: [0.5, 0.5],
+                        swirl_energy: 0.0,
+                        swirl_pos: [0.5, 0.5],
+                        swirl_vel: [0.0, 0.0],
+                        swirl_initialized: false,
+                        config: constants::Config::default(),
+                    },
+                    visual: frame::VisualState {
+                        gpu,
+                        pulses: pulses.clone(),
+                        pending_pulses: pending_pulses.clone(),
+                        pending_ripples: Vec::new(),
+                        last_instant: Instant::now(),
+                        pulse_energy: [0.0, 0.0, 0.0],
+                        voice_pitch: [0.0, 0.0, 0.0],
+                        control_hover_anim: [0.0; 4],
+                        control_pulse: [0.0; 4],
+                        voice_hover_anim: [0.0; 3],
+                        beat_phase: 0.0,
+                    },
+                    composition: frame::CompositionState {
+                        arrangement: composition.clone(),
+                        time: composition_time.clone(),
+                        moment: None,
+                        ripple_index: 0,
+                    },
                     fps_ema: fps_ema.clone(),
                     started: false,
                 }));
@@ -346,6 +391,11 @@ pub fn start_arrangement(duration_secs: f32, seed: u32) {
             *handles.paused.borrow_mut() = false;
             let moment = arrangement.moment(0.0);
             let mut engine = handles.engine.borrow_mut();
+            engine.grid = crate::core::RhythmGrid::Eighth;
+            engine.memory_mode = crate::core::MemoryMode::Free;
+            engine.fm_preset = crate::core::FmPreset::Off;
+            engine.filter_brightness = 1.0;
+            engine.harmonic_drift.set_enabled(false);
             engine.reseed_all_from(seed as u64);
             moment.apply_to_engine(&mut engine);
         }

@@ -1,3 +1,4 @@
+use super::synth::{FmPreset, HarmonicDrift, MemoryMode, PatternMemory, PatternSlot, RhythmGrid};
 use super::units::{Bpm, Cents, Hz, MidiNote, VoiceIndex};
 use glam::Vec3;
 use rand::prelude::*;
@@ -176,6 +177,13 @@ pub struct MusicEngine {
     pub voices: Vec<VoiceState>,
     pub configs: Vec<VoiceConfig>,
     pub params: EngineParams,
+    pub grid: RhythmGrid,
+    pub memory_mode: MemoryMode,
+    pub fm_preset: FmPreset,
+    pub filter_brightness: f32,
+    pub harmonic_drift: HarmonicDrift,
+    harmony_dirty: bool,
+    pattern_memories: Vec<PatternMemory>,
     rngs: Vec<StdRng>,
     aux_rng: StdRng,
     solo_index: Option<usize>,
@@ -203,10 +211,19 @@ impl MusicEngine {
         // Separate RNG for non-voice randomization (root/mode), kept deterministic per seed.
         let aux_rng = StdRng::seed_from_u64(seed ^ 0xA5A5_5A5A_DEAD_BEEF);
 
+        let pattern_memories = vec![PatternMemory::new(); voices.len()];
+
         Self {
             voices,
             configs,
             params,
+            grid: RhythmGrid::Eighth,
+            memory_mode: MemoryMode::Free,
+            fm_preset: FmPreset::Off,
+            filter_brightness: 1.0,
+            harmonic_drift: HarmonicDrift::new(),
+            harmony_dirty: false,
+            pattern_memories,
             rngs,
             aux_rng,
             solo_index: None,
@@ -253,11 +270,66 @@ impl MusicEngine {
         }
     }
 
+    /// Step duration in seconds for the current tempo and rhythm grid.
+    pub fn step_seconds(&self) -> f64 {
+        self.grid.step_seconds(self.params.bpm)
+    }
+
+    /// Cycle through rhythm subdivisions (1/8 -> 1/16 -> 1/8T -> 1/8.).
+    pub fn cycle_grid(&mut self) -> RhythmGrid {
+        self.grid = self.grid.next();
+        self.grid
+    }
+
+    /// Cycle pattern memory behaviour (Free -> Loop -> Evolve).
+    pub fn cycle_memory_mode(&mut self) -> MemoryMode {
+        self.memory_mode = self.memory_mode.next();
+        if self.memory_mode == MemoryMode::Free {
+            for mem in &mut self.pattern_memories {
+                mem.clear();
+            }
+        }
+        self.memory_mode
+    }
+
+    /// Cycle optional FM timbre preset (Off -> Warm Bell -> Glass -> Deep).
+    pub fn cycle_fm_preset(&mut self) -> FmPreset {
+        self.fm_preset = self.fm_preset.next();
+        self.fm_preset
+    }
+
+    /// Scale per-voice filter brightness cutoff multiplier within `0.35..=1.85`.
+    pub fn adjust_filter_brightness(&mut self, delta: f32) -> f32 {
+        self.filter_brightness = (self.filter_brightness + delta).clamp(0.35, 1.85);
+        self.filter_brightness
+    }
+
+    /// Toggle gradual harmonic drift (periodic fifth / relative-mode modulation).
+    pub fn toggle_harmonic_drift(&mut self) -> bool {
+        self.harmonic_drift.toggle()
+    }
+
+    /// Returns `true` once if automatic harmonic drift changed root or scale since
+    /// the last check, allowing the UI overlay to refresh smoothly.
+    pub fn take_harmony_changed(&mut self) -> bool {
+        std::mem::replace(&mut self.harmony_dirty, false)
+    }
+
+    /// Reset all per-voice pattern buffers so new motifs are captured.
+    pub fn clear_pattern_memories(&mut self) {
+        for mem in &mut self.pattern_memories {
+            mem.clear();
+        }
+    }
+
     /// Reseed the per-voice RNG. If `seed` is None, a new random seed is chosen.
     pub fn reseed_voice(&mut self, voice: VoiceIndex, seed: Option<u64>) {
         if let Some(r) = self.rngs.get_mut(voice.0) {
             let new_seed = seed.unwrap_or_else(|| r.gen());
             *r = StdRng::seed_from_u64(new_seed);
+        }
+        if let Some(mem) = self.pattern_memories.get_mut(voice.0) {
+            mem.clear();
         }
     }
 
@@ -272,6 +344,11 @@ impl MusicEngine {
         self.aux_rng = StdRng::seed_from_u64(seed ^ 0xA5A5_5A5A_DEAD_BEEF);
         self.beat_accum = 0.0;
         self.solo_index = None;
+        self.harmonic_drift.reset_counter();
+        self.harmony_dirty = false;
+        for mem in &mut self.pattern_memories {
+            mem.clear();
+        }
         for v in &mut self.voices {
             v.muted = false;
         }
@@ -311,7 +388,7 @@ impl MusicEngine {
         if !bpm.is_valid() {
             return;
         }
-        let step = bpm.eighth_step_seconds();
+        let step = self.step_seconds();
         if !step.is_finite() || step <= 0.0 {
             return;
         }
@@ -326,27 +403,79 @@ impl MusicEngine {
     /// per-step entry the audio scheduler drives directly on the audio clock; `tick`
     /// calls it via its wall-clock accumulator (used by host tests).
     pub fn step(&mut self, out_events: &mut Vec<NoteEvent>) {
+        if self.harmonic_drift.tick_step() {
+            self.apply_related_modulation();
+        }
         for (i, voice) in self.voices.iter().enumerate() {
             if voice.muted {
                 continue;
             }
             let prob = self.configs[i].trigger_probability;
+            let base_dur = self.configs[i].base_duration;
+            let octave = self.configs[i].octave_offset;
+            let scale = self.params.scale;
             let rng = &mut self.rngs[i];
-            if rng.gen::<f32>() < prob {
-                let degree = choose_harmonic_degree(self.params.scale, rng);
-                let octave = self.configs[i].octave_offset;
-                let note = self.params.root.shifted(degree + (octave * 12) as f32);
-                let freq = note.to_hz_detuned(self.params.detune);
-                let vel = 0.10 + rng.gen::<f32>() * 0.20;
-                let dur = self.configs[i].base_duration + rng.gen::<f32>() * 0.42;
+            let slot = self.pattern_memories[i].next_slot(self.memory_mode, rng, |rng| {
+                if rng.gen::<f32>() < prob {
+                    let degree = choose_harmonic_degree(scale, rng);
+                    let velocity = 0.10 + rng.gen::<f32>() * 0.20;
+                    let duration_sec = base_dur + rng.gen::<f32>() * 0.42;
+                    Some(PatternSlot {
+                        degree,
+                        velocity,
+                        duration_sec,
+                    })
+                } else {
+                    None
+                }
+            });
+            if let Some(slot) = slot {
+                let freq = slot.to_hz(self.params.root, octave, self.params.detune);
                 out_events.push(NoteEvent {
                     voice: VoiceIndex(i),
                     freq,
-                    velocity: vel,
-                    duration_sec: dur,
+                    velocity: slot.velocity,
+                    duration_sec: slot.duration_sec,
                 });
             }
         }
+    }
+
+    /// Smoothly modulate to a closely related key (circle of fifths) or neighbouring
+    /// diatonic mode using the deterministic auxiliary RNG.
+    fn apply_related_modulation(&mut self) {
+        let diatonic_idx = MODES_ORDER.iter().position(|&m| m == self.params.scale);
+        let shift_mode = diatonic_idx.is_some() && self.aux_rng.gen::<f32>() < 0.40;
+        if shift_mode {
+            if let Some(idx) = diatonic_idx {
+                // Brightness-ordered diatonic chain (Lydian -> Ionian -> Mixolydian ->
+                // Dorian -> Aeolian -> Phrygian -> Locrian): adjacent steps differ by 1 note.
+                const BRIGHTNESS_CHAIN: [usize; 7] = [3, 0, 4, 1, 5, 2, 6];
+                let pos = BRIGHTNESS_CHAIN.iter().position(|&m| m == idx).unwrap_or(0);
+                let next_pos = if pos == 0 {
+                    1
+                } else if pos == BRIGHTNESS_CHAIN.len() - 1 {
+                    pos - 1
+                } else if self.aux_rng.gen::<bool>() {
+                    pos + 1
+                } else {
+                    pos - 1
+                };
+                self.params.scale = MODES_ORDER[BRIGHTNESS_CHAIN[next_pos]];
+            }
+        } else {
+            // Move a fifth up (+7) or down (+5 mod 12), keeping root in [48..=71].
+            let pc = (self.params.root.0.round() as i32).rem_euclid(12);
+            let step = if self.aux_rng.gen::<bool>() { 7 } else { 5 };
+            let next_pc = (pc + step).rem_euclid(12);
+            let base_oct = if self.params.root.0 < 60.0 {
+                48.0
+            } else {
+                60.0
+            };
+            self.params.root = MidiNote(base_oct + next_pc as f32);
+        }
+        self.harmony_dirty = true;
     }
 }
 
@@ -419,6 +548,52 @@ pub fn harmony_color(root: MidiNote, scale: &[f32]) -> (f32, f32) {
     };
     let warmth = (0.5 + (third - 3.5) * 0.35 + (mean - 6.0) * 0.15).clamp(0.0, 1.0);
     (hue_shift, warmth)
+}
+
+/// Quantise a normalised horizontal canvas position (`uvx` in `0..=1`) onto two
+/// octaves of the active root, scale/tuning, and global detune.
+///
+/// The root is folded into `[48.0, 60.0)` (C3..B3) so clicking left-to-right stays
+/// in a warm melodic register across every key while preserving exact scale degrees
+/// (including 19/24/31-TET and just tunings).
+pub fn quantize_uvx_to_hz(uvx: f32, root: MidiNote, scale: &[f32], detune: Cents) -> Hz {
+    let pc = (root.0.round() as i32).rem_euclid(12) as f32;
+    let base = MidiNote(48.0 + pc);
+    if scale.is_empty() {
+        return base.to_hz_detuned(detune);
+    }
+    let has_octave_cap = scale.len() > 1 && (scale[scale.len() - 1] - 12.0).abs() < 1e-3;
+    let per_oct = if has_octave_cap {
+        scale.len() - 1
+    } else {
+        scale.len()
+    }
+    .max(1);
+    let total_steps = per_oct * 2 + 1;
+    let idx = (uvx.clamp(0.0, 1.0) * (total_steps - 1) as f32).round() as usize;
+    let octave = (idx / per_oct) as f32;
+    let degree = scale[idx % per_oct];
+    base.shifted(octave * 12.0 + degree).to_hz_detuned(detune)
+}
+
+/// Human-readable name for a scale slice, shared by overlays and tooltips.
+pub fn scale_name(scale: &[f32]) -> &'static str {
+    match scale {
+        s if s == IONIAN => "Ionian (major)",
+        s if s == DORIAN => "Dorian",
+        s if s == PHRYGIAN => "Phrygian",
+        s if s == LYDIAN => "Lydian",
+        s if s == MIXOLYDIAN => "Mixolydian",
+        s if s == AEOLIAN => "Aeolian (minor)",
+        s if s == LOCRIAN => "Locrian",
+        s if s == C_MAJOR_PENTATONIC => "C Major Pentatonic",
+        s if s == DRIFT_JUST_PENTATONIC => "Drift Just Pentatonic",
+        s if s == DRIFT_DORIAN_JUST => "Drift Dorian Just",
+        s if s == TET19_PENTATONIC => "19-TET pentatonic",
+        s if s == TET24_PENTATONIC => "24-TET pentatonic",
+        s if s == TET31_PENTATONIC => "31-TET pentatonic",
+        _ => "Custom",
+    }
 }
 
 /// Normalise a frequency to `0.0..=1.0` over the instrument's working range (about MIDI

@@ -55,11 +55,14 @@ digraph AudioGraph {
       label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16" COLOR="#0f766e"><B>PER-NOTE STRIP</B></FONT></TD></TR></TABLE>>,
       labelloc=t, labeljust=l, color="#99d5cf", fillcolor="#f0fdfa", style="rounded,filled", penwidth=1.8, margin=18
     ];
+    FM  [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>FM modulator</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">optional decaying ratio</FONT></TD></TR></TABLE>>, style="rounded,filled,dashed"];
     OSC [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>OscillatorNode</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">per-voice waveform</FONT></TD></TR></TABLE>>];
-    ENV [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>GainNode (env)</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">attack / release</FONT></TD></TR></TABLE>>];
+    ENV [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>GainNode (ADSR)</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">ambient or click envelope</FONT></TD></TR></TABLE>>];
     VG  [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Voice gain</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">distance level</FONT></TD></TR></TABLE>>];
+    VFL [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Voice filters</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">highpass + lowpass + mid dip</FONT></TD></TR></TABLE>>];
     PAN [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>PannerNode</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">HRTF positional</FONT></TD></TR></TABLE>>];
-    OSC -> ENV -> VG -> PAN;
+    FM -> OSC [style=dashed, color="#6b7280"];
+    OSC -> ENV -> VG -> VFL -> PAN;
   }
 
   // ---- Persistent sculpture layer ----

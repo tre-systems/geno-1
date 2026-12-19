@@ -5,7 +5,7 @@
 //! Continuous manipulation (voice drag, pointer swirl) stays frame-coupled and is
 //! intentionally *not* represented here.
 
-use crate::core::{Cents, Hz, MidiNote, VoiceIndex};
+use crate::core::{Bpm, Cents, MidiNote, VoiceIndex};
 use crate::events::keymap::{mode_scale_for_digit, root_midi_for_key};
 
 /// A discrete user intent, applied by the frame loop.
@@ -13,10 +13,14 @@ use crate::events::keymap::{mode_scale_for_digit, root_midi_for_key};
 pub enum InputCommand {
     SetRoot(MidiNote),
     SetScale(&'static [f32]),
+    CycleScale(i32),
     PresetPentatonic,
+    CycleJustTuning,
     ReseedAll,
     RandomizeRootMode,
     TogglePause,
+    /// Set absolute BPM (clamped to the live 40..=240 range).
+    SetBpm(Bpm),
     /// Change in BPM (applied with the keyboard's 40..240 clamp).
     TempoDelta(f32),
     /// Change in master gain (clamped 0..1).
@@ -24,18 +28,18 @@ pub enum InputCommand {
     ToggleMute,
     DetuneDelta(Cents),
     ResetDetune,
+    CycleFmPreset,
+    CycleGrid,
+    CycleMemoryMode,
+    ToggleHarmonicDrift,
+    FilterBrightnessDelta(f32),
     ToggleFullscreen,
     ExitFullscreen,
     ToggleHelp,
     VoiceMute(VoiceIndex),
     VoiceSolo(VoiceIndex),
     VoiceReseed(VoiceIndex),
-    PlayNote {
-        voice: VoiceIndex,
-        freq: Hz,
-        velocity: f32,
-        duration_sec: f64,
-    },
+    ControlPulse(usize),
     Ripple([f32; 2]),
 }
 
@@ -49,6 +53,11 @@ pub fn command_for_key(key: &str, shift: bool) -> Option<InputCommand> {
     }
     let cmd = match key {
         "p" | "P" => InputCommand::PresetPentatonic,
+        "j" | "J" => InputCommand::CycleJustTuning,
+        "x" | "X" => InputCommand::CycleFmPreset,
+        "q" | "Q" => InputCommand::CycleGrid,
+        "l" | "L" => InputCommand::CycleMemoryMode,
+        "k" | "K" => InputCommand::ToggleHarmonicDrift,
         "r" | "R" => InputCommand::ReseedAll,
         "t" | "T" => InputCommand::RandomizeRootMode,
         " " => InputCommand::TogglePause,
@@ -57,6 +66,8 @@ pub fn command_for_key(key: &str, shift: bool) -> Option<InputCommand> {
         "ArrowUp" => InputCommand::VolumeDelta(0.05),
         "ArrowDown" => InputCommand::VolumeDelta(-0.05),
         "m" | "M" => InputCommand::ToggleMute,
+        "[" => InputCommand::FilterBrightnessDelta(-0.15),
+        "]" => InputCommand::FilterBrightnessDelta(0.15),
         "," => InputCommand::DetuneDelta(Cents(if shift { -10.0 } else { -50.0 })),
         "." => InputCommand::DetuneDelta(Cents(if shift { 10.0 } else { 50.0 })),
         // Shift turns `,` and `.` into `<` and `>` on most layouts, so those glyphs

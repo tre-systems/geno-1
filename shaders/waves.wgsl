@@ -11,6 +11,11 @@ struct Voice {
     pos_pulse: vec4<f32>,
 };
 
+struct Ripple {
+    // xy = uv, z = t0, w = amp
+    uv_t0_amp: vec4<f32>,
+};
+
 struct WaveUniforms {
     resolution: vec2<f32>,
     time: f32,
@@ -19,9 +24,7 @@ struct WaveUniforms {
     swirl_uv: vec2<f32>,
     swirl_strength: f32,
     swirl_active: f32,
-    ripple_uv: vec2<f32>,
-    ripple_t0: f32,
-    ripple_amp: f32,
+    ripples: array<Ripple, 4>,
     harmony: vec4<f32>, // x = hue_shift, y = warmth (both 0..1)
 };
 
@@ -140,13 +143,18 @@ fn fs_waves(inp: VsOut) -> @location(0) vec4<f32> {
             h += (0.16 + 0.24 * pulse) * exp(-8.2 * d * d) * sin(7.4 * (cuv.x - p.x) + 1.6 * tt);
         }
 
-        // Click ripple.
-        let ripple_center = (u.ripple_uv - 0.5) * vec2<f32>(aspect, 1.0) * par;
-        let rv = cuv - ripple_center;
-        let rr = length(rv);
-        let age = max(0.0, t - u.ripple_t0);
-        let ripple_env = u.ripple_amp * exp(-2.2 * age) * exp(-3.8 * rr);
-        h += ripple_env * sin(mix(15.0, 20.0, d01) * rr - 7.0 * age);
+        // Multi-ripple ring buffer (up to 4 concurrent interfering click/control ripples).
+        for (var k = 0; k < 4; k = k + 1) {
+            let rip = u.ripples[k].uv_t0_amp;
+            let amp_k = rip.w;
+            let age = max(0.0, t - rip.z);
+            if amp_k > 0.001 && age < 4.5 {
+                let ripple_center = (rip.xy - 0.5) * vec2<f32>(aspect, 1.0) * par;
+                let rr = length(cuv - ripple_center);
+                let ripple_env = amp_k * exp(-2.1 * age) * exp(-3.6 * rr);
+                h += ripple_env * sin(mix(15.0, 20.0, d01) * rr - 7.0 * age);
+            }
+        }
 
         // Derivative-based normal for coherent shading.
         let n = normalize(vec3<f32>(-1.7 * dpdx(h), -1.7 * dpdy(h), 1.0));
@@ -179,13 +187,24 @@ fn fs_waves(inp: VsOut) -> @location(0) vec4<f32> {
             let p = vec2<f32>(voice.pos_pulse.x, voice.pos_pulse.z) * 0.33;
             let d = distance(cuv, p);
             let pulse = clamp(voice.pos_pulse.w, 0.0, 1.5);
-            // Pitch tints the glow: low notes warm and deep, high notes bright and cool.
+            // Pitch tints the glow and dynamic point light cast onto nearby wave normals.
             let glow = mix(warm * 0.9 + moon * 0.2, vec3<f32>(0.92, 0.98, 1.18), voice.pos_pulse.y);
-            layer_col += glow * exp(-36.0 * d * d) * (0.14 + 0.24 * pulse);
+            let light_vec = normalize(vec3<f32>(p - cuv, 0.36));
+            let voice_lit = max(dot(n, light_vec), 0.0) * exp(-3.4 * d) * (0.10 + 0.34 * pulse);
+            layer_col += glow * (exp(-36.0 * d * d) * (0.14 + 0.24 * pulse) + voice_lit * 0.55);
         }
 
-        let ring = smoothstep(0.010, 0.002, abs(rr - (0.19 * age + 0.02)));
-        layer_col += warm * clamp(u.ripple_amp * exp(-1.3 * age) * ring, 0.0, 1.0) * 0.58;
+        for (var k = 0; k < 4; k = k + 1) {
+            let rip = u.ripples[k].uv_t0_amp;
+            let amp_k = rip.w;
+            let age = max(0.0, t - rip.z);
+            if amp_k > 0.001 && age < 4.5 {
+                let ripple_center = (rip.xy - 0.5) * vec2<f32>(aspect, 1.0) * par;
+                let rr = length(cuv - ripple_center);
+                let ring = smoothstep(0.010, 0.002, abs(rr - (0.19 * age + 0.02)));
+                layer_col += warm * clamp(amp_k * exp(-1.3 * age) * ring, 0.0, 1.0) * 0.55;
+            }
+        }
 
         let a = mix(0.58, 0.30, d01);
         col = col * (1.0 - a) + layer_col * a;

@@ -13,12 +13,12 @@
     <meta property="og:description" content="Three spatialised voices, a reactive swirl field, and microtonal tunings. Play in a WebGPU-capable browser." />
     <meta property="og:url" content="https://geno-1.tre.systems/" />
     <meta property="og:image" content="https://geno-1.tre.systems/social-preview.png" />
-    <meta property="og:image:alt" content="Geno-1 instrument help panel showing note, mode, and microtonal tuning controls." />
+    <meta property="og:image:alt" content="Geno-1 WebGPU wave field with three spatialised voice orbs, listener tether lines, and smoked-glass 3D control orbs." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Geno-1 — Generative Ambient Instrument" />
     <meta name="twitter:description" content="Three spatialised voices, a reactive swirl field, and microtonal tunings. Play in a WebGPU-capable browser." />
     <meta name="twitter:image" content="https://geno-1.tre.systems/social-preview.png" />
-    <meta name="twitter:image:alt" content="Geno-1 instrument help panel showing note, mode, and microtonal tuning controls." />
+    <meta name="twitter:image:alt" content="Geno-1 WebGPU wave field with three spatialised voice orbs, listener tether lines, and smoked-glass 3D control orbs." />
     <style>
       :root {
         --ink-0: #03050f;
@@ -287,6 +287,66 @@
       #overlay-ok:hover {
         border-color: rgba(255, 214, 138, 0.78);
       }
+      #help-toggle {
+        position: fixed;
+        top: 14px;
+        right: 14px;
+        z-index: 6;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 1px solid rgba(126, 170, 240, 0.36);
+        background: rgba(8, 13, 28, 0.56);
+        color: #d8e8ff;
+        font:
+          700 15px/1 "Avenir Next",
+          "Gill Sans Nova",
+          "Trebuchet MS",
+          sans-serif;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+        transition:
+          opacity 160ms ease,
+          transform 140ms ease,
+          border-color 140ms ease,
+          background 140ms ease;
+      }
+      #help-toggle:hover,
+      #help-toggle:focus-visible {
+        border-color: rgba(255, 207, 120, 0.72);
+        background: rgba(14, 22, 44, 0.82);
+        color: #ffefc8;
+        transform: translateY(-1px);
+        outline: none;
+      }
+      #start-overlay:not(.hidden) ~ #help-toggle,
+      #help-toggle.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #control-tooltip {
+        position: fixed;
+        z-index: 6;
+        pointer-events: none;
+        transform: translate(-50%, -100%);
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(126, 170, 240, 0.42);
+        background: rgba(8, 13, 28, 0.84);
+        color: #e4edff;
+        font:
+          600 12px/1.2 "Avenir Next",
+          "Gill Sans Nova",
+          "Trebuchet MS",
+          sans-serif;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+        backdrop-filter: blur(8px);
+        opacity: 0;
+        transition: opacity 120ms ease;
+      }
       #audio-error {
         border: 1px solid rgba(186, 134, 132, 0.4);
         box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
@@ -353,6 +413,10 @@
         #overlay-close {
           min-width: 44px;
           min-height: 44px;
+        }
+        #help-toggle {
+          width: 44px;
+          height: 44px;
         }
       }
       .kofi-link {
@@ -428,7 +492,8 @@
           </p>
           <p class="intro">
             Click or tap to play a note. Move the pointer, or drag a finger, to
-            shape the sound.
+            shape the sound. Use the glowing orbs along the bottom for play,
+            tempo, regenerate, and tuning.
           </p>
           <p class="intro-note">
             Press <span class="kbd">H</span> anytime to toggle this help panel.
@@ -505,6 +570,22 @@
                   <span class="help-desc">Mute or unmute master output</span>
                 </li>
                 <li class="help-row">
+                  <span class="help-bindings">
+                    <span class="kbd">X</span><span class="kbd">Q</span
+                    ><span class="kbd">L</span><span class="kbd">J</span
+                    ><span class="kbd">K</span>
+                  </span>
+                  <span class="help-desc"
+                    >FM (X), grid (Q), memory (L), just (J), key drift (K)</span
+                  >
+                </li>
+                <li class="help-row">
+                  <span class="help-bindings">
+                    <span class="kbd">[</span><span class="kbd">]</span>
+                  </span>
+                  <span class="help-desc">Darken or brighten voice filters</span>
+                </li>
+                <li class="help-row">
                   <span class="help-bindings"><span class="kbd">H</span></span>
                   <span class="help-desc">Toggle this help panel</span>
                 </li>
@@ -560,6 +641,10 @@
                   <span class="help-bindings"><span class="kbd">P</span></span>
                   <span class="help-desc">C Major Pentatonic</span>
                 </li>
+                <li class="help-row">
+                  <span class="help-bindings"><span class="kbd">J</span></span>
+                  <span class="help-desc">Drift Just Pentatonic / Dorian</span>
+                </li>
               </ul>
             </div>
           </div>
@@ -590,6 +675,15 @@
       id="hint-overlay"
       style="position: fixed; left: 12px; top: 12px; z-index: 5; display: none"
     ></div>
+    <div id="control-tooltip" aria-hidden="true"></div>
+    <button
+      id="help-toggle"
+      type="button"
+      aria-label="Toggle help panel"
+      title="Help (H)"
+    >
+      ?
+    </button>
     <div
       id="audio-error"
       style="
@@ -624,7 +718,7 @@
           "[index] wasm entry loaded url:",
           new URL(`./pkg/app_web.js?v=${v}`, window.location.href).toString(),
         );
-        return m.default().then(() => {
+        return m.default({ module_or_path: `./pkg/app_web_bg.wasm?v=${v}` }).then(() => {
           const whenReady = async (timeoutMs = 30000) => {
             const started = performance.now();
             while (!m.is_ready() && performance.now() - started < timeoutMs) {
@@ -640,6 +734,8 @@
             stopArrangement: () => m.stop_arrangement(),
             arrangementActive: () => m.arrangement_active(),
             fps: () => m.fps(),
+            generatePiece: (duration, seed, lufs) =>
+              m.generate_piece(duration, seed, lufs),
             renderPieceTo: async (postUrl, duration, seed, lufs) => {
               const result = await m.generate_piece(duration, seed, lufs);
               await fetch(postUrl, {

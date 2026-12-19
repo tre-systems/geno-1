@@ -1,0 +1,30 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://browser.sentry-cdn.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://storage.ko-fi.com; connect-src 'self' https://*.ingest.sentry.io https://*.sentry.io https://cloudflareinsights.com; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), display-capture=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/scheduler-worker.js
+  Cache-Control: no-cache
+
+/pkg/env.js
+  Cache-Control: no-cache
+
+/pkg/sentry-config.js
+  Cache-Control: no-cache
+
+/pkg/app_web.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/pkg/app_web_bg.wasm
+  Cache-Control: public, max-age=31536000, immutable

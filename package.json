@@ -1,9 +1,9 @@
 {
   "name": "geno-1",
   "version": "1.2.0",
-  "description": "Web (WASM): uses `wasm-pack` to build and a static `index.html` to run",
+  "description": "Geno-1 — generative ambient audiovisual instrument built with Rust, WebAssembly, WebGPU, and WebAudio",
   "scripts": {
-    "build": "wasm-pack build --target web --out-dir pkg --out-name app_web --release && node scripts/gen-env.js && rm -rf dist && mkdir -p dist/pkg && cp pkg/app_web.js dist/pkg/ && cp pkg/app_web_bg.wasm dist/pkg/ && cp pkg/env.js dist/pkg/env.js && cp pkg/sentry-config.js dist/pkg/sentry-config.js && cp sentry.js dist/sentry.js && cp index.html dist/index.html && cp favicon.svg dist/favicon.svg && cp robots.txt sitemap.xml dist/ && cp docs/screenshot.png dist/social-preview.png",
+    "build": "wasm-pack build --target web --out-dir pkg --out-name app_web --release && node scripts/gen-env.js && node scripts/assemble-dist.mjs && node scripts/verify-build.mjs",
     "dev": "wrangler dev --local --persist-to .wrangler/state --live-reload",
     "serve": "node scripts/serve-static.mjs --dir dist --port 8787 --cors",
     "video:capture": "node scripts/capture-canvas-video.mjs",
@@ -11,7 +11,7 @@
     "produce": "node scripts/produce.mjs",
     "test": "node web-test.js",
     "ci": "npm run build && (http-server -p 8080 -c-1 dist >/dev/null 2>&1 & SERVER_PID=$!; trap 'kill $SERVER_PID 2>/dev/null || true' EXIT; node web-test.js)",
-    "clean": "cargo clean && rm -rf pkg",
+    "clean": "cargo clean && rm -rf pkg dist",
     "check:rust": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --all-targets",
     "diagrams": "node scripts/render-diagrams.mjs",
     "check:diagrams": "node scripts/check-diagrams.mjs",
@@ -25,7 +25,15 @@
     "type": "git",
     "url": "git+https://github.com/tre-systems/geno-1.git"
   },
-  "keywords": [],
+  "keywords": [
+    "rust",
+    "webassembly",
+    "webgpu",
+    "webaudio",
+    "generative-music",
+    "ambient",
+    "synthesizer"
+  ],
   "author": "",
   "license": "MIT",
   "type": "commonjs",
