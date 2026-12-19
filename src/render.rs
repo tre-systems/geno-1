@@ -1,7 +1,6 @@
 use glam::Vec3;
 use web_sys as web;
 
-mod controls;
 mod helpers;
 mod post;
 mod targets;
@@ -9,12 +8,7 @@ mod waves;
 use targets::RenderTargets;
 
 pub use crate::camera::screen_to_world_ray;
-pub use controls::ControlsFrame;
 
-use controls::{
-    create_controls_resources, ControlOrbPacked, ControlsResources, ControlsUniforms,
-    VoiceVisualPacked,
-};
 use waves::{create_waves_resources, RipplePacked, VoicePacked, WavesResources, WavesUniforms};
 
 // Per-frame easing for the music-driven scene colour (exponential smoothing).
@@ -36,9 +30,8 @@ pub struct GpuState<'a> {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
-    // Waves full-screen layer + in-scene 3D controls & spatial visuals
+    // Waves full-screen layer
     waves: WavesResources,
-    controls: ControlsResources,
     // Post-processing resources
     targets: RenderTargets,
     linear_sampler: wgpu::Sampler,
@@ -168,9 +161,8 @@ impl<'a> GpuState<'a> {
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         );
 
-        // Waves fullscreen pass and in-scene 3D controls pass (drawn into HDR before bloom)
+        // Waves fullscreen pass (drawn into HDR before bloom)
         let waves = create_waves_resources(&device, hdr_format);
-        let controls = create_controls_resources(&device, hdr_format);
 
         // Post shader + pipelines
         let post_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -267,7 +259,6 @@ impl<'a> GpuState<'a> {
             queue,
             config,
             waves,
-            controls,
             targets: RenderTargets::new(
                 hdr_tex,
                 hdr_view,
@@ -369,7 +360,6 @@ impl<'a> GpuState<'a> {
         voice_positions: &[Vec3],
         pulse_energy: &[f32],
         voice_pitch: &[f32],
-        controls_frame: &ControlsFrame,
     ) -> anyhow::Result<()> {
         self.resize_if_needed(self.width, self.height);
         self.time_accum += dt_sec.max(0.0);
@@ -419,7 +409,7 @@ impl<'a> GpuState<'a> {
                 multiview_mask: None,
             });
             let aspect = self.width.max(1) as f32 / self.height.max(1) as f32;
-            let spread = crate::core::voice_world_spread(aspect);
+            let spread = crate::input::voice_world_spread(aspect);
             let x_ratio = spread.x / crate::constants::SPREAD.x;
             let w = WavesUniforms {
                 resolution: [self.width as f32, self.height as f32],
@@ -464,55 +454,6 @@ impl<'a> GpuState<'a> {
                 .write_buffer(&self.waves.uniform_buffer, 0, bytemuck::bytes_of(&w));
             rpass.set_pipeline(&self.waves.pipeline);
             rpass.set_bind_group(0, &self.waves.bind_group, &[]);
-            rpass.draw(0..3, 0..1);
-
-            let world_voices = std::array::from_fn(|i| {
-                let world = voice_positions[i] * spread + crate::constants::Z_OFFSET;
-                VoiceVisualPacked {
-                    world_pulse: [world.x, world.y, world.z, pulse_energy[i]],
-                    flags: [
-                        if controls_frame.voice_muted[i] {
-                            1.0
-                        } else {
-                            0.0
-                        },
-                        controls_frame.voice_hover[i],
-                        controls_frame.voice_dist_norm[i],
-                        voice_pitch[i],
-                    ],
-                }
-            });
-            let cu = ControlsUniforms {
-                resolution: [self.width as f32, self.height as f32],
-                time: self.time_accum,
-                dock_alpha: controls_frame.dock_alpha,
-                playing: if controls_frame.playing { 1.0 } else { 0.0 },
-                tempo_norm: controls_frame.tempo_norm,
-                beat_phase: controls_frame.beat_phase,
-                orb_radius_uv_y: controls_frame.orb_radius_uv_y,
-                harmony: [
-                    self.harmony[0],
-                    self.harmony[1],
-                    controls_frame.scale_norm,
-                    if controls_frame.drag_active { 1.0 } else { 0.0 },
-                ],
-                listener_uv: [0.5, 0.77],
-                camera_z: self.cam_eye.z,
-                rail_half_x: spread.x,
-                voices: world_voices,
-                controls: std::array::from_fn(|i| ControlOrbPacked {
-                    uv_state: [
-                        controls_frame.control_uv[i][0],
-                        controls_frame.control_uv[i][1],
-                        controls_frame.control_hover[i],
-                        controls_frame.control_pulse[i],
-                    ],
-                }),
-            };
-            self.queue
-                .write_buffer(&self.controls.uniform_buffer, 0, bytemuck::bytes_of(&cu));
-            rpass.set_pipeline(&self.controls.pipeline);
-            rpass.set_bind_group(0, &self.controls.bind_group, &[]);
             rpass.draw(0..3, 0..1);
         }
 

@@ -12,23 +12,25 @@ pub struct MouseState {
     pub y: f32,
     pub down: bool,
 }
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
-pub enum DragKind {
-    #[default]
-    Voice,
-    TempoDial,
-}
-
 #[derive(Default, Clone, Copy)]
 pub struct DragState {
     pub active: bool,
-    pub kind: DragKind,
     pub voice: usize,
     pub plane_z_world: f32,
-    pub start_bpm: f32,
     pub start_uv_x: f32,
     pub start_uv_y: f32,
     pub moved: bool,
+}
+
+/// World-space voice spread for a given viewport aspect ratio (`width / height`).
+///
+/// Desktop viewports (`aspect >= ~1.39`) keep Geno-1's classic `(3.0, 3.0, 3.0)` spread;
+/// narrow portrait viewports compress the horizontal axis smoothly so all three voices
+/// remain reachable by touch without altering stereo audio coordinates (`-1..=1`).
+#[inline]
+pub fn voice_world_spread(aspect: f32) -> Vec3 {
+    let x_scale = (aspect.max(0.35) * 0.72).clamp(0.32, 1.0);
+    Vec3::new(3.0 * x_scale, 3.0, 3.0)
 }
 #[inline]
 pub fn ray_sphere(ray_origin: Vec3, ray_dir: Vec3, center: Vec3, radius: f32) -> Option<f32> {

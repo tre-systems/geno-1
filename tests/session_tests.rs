@@ -58,7 +58,7 @@ fn session_hash_ignores_invalid_tokens_and_clamps_bounds() {
         base,
     );
     assert!(matched);
-    assert_eq!(clamped.bpm, Bpm(TEMPO_MAX_BPM));
+    assert_eq!(clamped.bpm, Bpm(Bpm::LIVE_MAX));
     assert_eq!(clamped.detune, Cents(-200.0));
     assert!((clamped.brightness - 1.85).abs() < 1e-6);
     assert_eq!(clamped.scale, base.scale);

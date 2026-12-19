@@ -1,4 +1,4 @@
-use app_web::input::{nearest_index_by_uvx, ray_sphere};
+use app_web::input::{nearest_index_by_uvx, ray_sphere, voice_world_spread};
 
 #[test]
 fn ray_sphere_intersection_basic() {
@@ -118,4 +118,28 @@ fn nearest_index_by_uvx_single_element() {
     assert_eq!(nearest_index_by_uvx(&voice_xs, 0.0), 0);
     assert_eq!(nearest_index_by_uvx(&voice_xs, 0.5), 0);
     assert_eq!(nearest_index_by_uvx(&voice_xs, 1.0), 0);
+}
+
+#[test]
+fn portrait_voice_spread_keeps_outer_voices_inside_narrow_viewports() {
+    let desktop = voice_world_spread(16.0 / 9.0);
+    assert!(
+        (desktop.x - 3.0).abs() < 1e-6,
+        "desktop preserves 3.0 spread"
+    );
+
+    let aspect = 390.0_f32 / 844.0_f32;
+    let mobile = voice_world_spread(aspect);
+    assert!(
+        mobile.x < 1.3,
+        "mobile X spread compresses cleanly: {}",
+        mobile.x
+    );
+    let dz = 6.0_f32 - (-1.5);
+    let half_w = dz * (std::f32::consts::FRAC_PI_4 * 0.5).tan() * aspect;
+    let ndc_x = mobile.x / half_w;
+    assert!(
+        ndc_x < 0.80,
+        "outer mobile voices must remain comfortably on-screen (ndc_x={ndc_x})"
+    );
 }

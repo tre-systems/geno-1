@@ -2,7 +2,7 @@ use crate::audio;
 use crate::constants::{
     Config, PULSE_ENERGY_DECAY_PER_SEC, PULSE_FALL_TAU_SEC, PULSE_MAX, PULSE_RISE_TAU_SEC,
 };
-use crate::core::{ControlId, PieceArrangement, PieceMoment};
+use crate::core::{PieceArrangement, PieceMoment};
 use crate::input;
 use crate::render;
 use crate::scheduler::PulseQueue;
@@ -39,9 +39,6 @@ pub struct AudioFrameState {
 pub struct InteractionState {
     pub canvas: web::HtmlCanvasElement,
     pub mouse: Rc<RefCell<input::MouseState>>,
-    pub hover_index: Rc<RefCell<Option<usize>>>,
-    pub hover_control: Rc<RefCell<Option<ControlId>>>,
-    pub drag_state: Rc<RefCell<input::DragState>>,
     pub prev_uv: [f32; 2],
     pub swirl_energy: f32,
     pub swirl_pos: [f32; 2],
@@ -50,7 +47,7 @@ pub struct InteractionState {
     pub config: Config,
 }
 
-/// GPU renderer, smoothed voice/control animation states, timed pulses, and ripples.
+/// GPU renderer, smoothed pulses, and pending click ripples.
 pub struct VisualState<'a> {
     pub gpu: Option<render::GpuState<'a>>,
     pub pulses: Rc<RefCell<Vec<f32>>>,
@@ -59,10 +56,6 @@ pub struct VisualState<'a> {
     pub last_instant: Instant,
     pub pulse_energy: [f32; 3],
     pub voice_pitch: [f32; 3],
-    pub control_hover_anim: [f32; 4],
-    pub control_pulse: [f32; 4],
-    pub voice_hover_anim: [f32; 3],
-    pub beat_phase: f32,
 }
 
 /// Composed-piece (Drift Lattice) playback cursor and cached moment.

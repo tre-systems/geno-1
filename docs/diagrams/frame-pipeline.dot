@@ -53,7 +53,7 @@ digraph FramePipeline {
       labelloc=t, labeljust=l, color="#b8e5c8", fillcolor="#f4fbf6", style="rounded,filled", penwidth=1.8, margin=18
     ];
     K [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>keydown</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">command_for_key</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
-    P [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>pointer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">3D controls, voices, drag, click</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
+    P [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>pointer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">voices, drag, swirl, click</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
     Q [label=<<B>Command queue</B>>, shape=cylinder, fillcolor="#eaf8ef:#ffffff", color="#22865a", height=0.85];
     K -> Q;
     P -> Q;
@@ -88,13 +88,12 @@ digraph FramePipeline {
     ];
     F1 [label=<<B>apply_input_commands</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F2 [label=<<B>update_pulses</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
-    FC [label=<<B>update_controls_ui</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F3 [label=<<B>update_swirl_and_fx</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F4 [label=<<B>update_spatial_audio</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     FS [label=<<B>update_sculpture_audio</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F5 [label=<<B>update_ambient</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
     F6 [label=<<B>render_scene</B>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00"];
-    F1 -> F2 -> FC -> F3 -> F4 -> FS -> F5 -> F6;
+    F1 -> F2 -> F3 -> F4 -> FS -> F5 -> F6;
   }
 
   // ---- Shared state / resources ----

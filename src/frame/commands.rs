@@ -1,8 +1,7 @@
 use super::FrameContext;
 use crate::audio;
 use crate::core::{
-    cycle_scale, Bpm, SessionSnapshot, VoiceIndex, C_MAJOR_PENTATONIC, DRIFT_DORIAN_JUST,
-    DRIFT_JUST_PENTATONIC, TEMPO_MAX_BPM, TEMPO_MIN_BPM,
+    Bpm, SessionSnapshot, VoiceIndex, C_MAJOR_PENTATONIC, DRIFT_DORIAN_JUST, DRIFT_JUST_PENTATONIC,
 };
 use crate::events::InputCommand;
 use crate::overlay;
@@ -26,14 +25,6 @@ impl<'a> FrameContext<'a> {
                 }
                 InputCommand::SetScale(scale) => {
                     self.engine.borrow_mut().params.scale = scale;
-                    params_changed = true;
-                }
-                InputCommand::CycleScale(delta) => {
-                    let mut eng = self.engine.borrow_mut();
-                    eng.params.scale = cycle_scale(eng.params.scale, delta);
-                    let name = overlay::scale_name(eng.params.scale);
-                    drop(eng);
-                    log::info!("[control] scale={name}");
                     params_changed = true;
                 }
                 InputCommand::PresetPentatonic => {
@@ -72,14 +63,9 @@ impl<'a> FrameContext<'a> {
                     }
                     log::info!("[keys] paused={}", now_paused);
                 }
-                InputCommand::SetBpm(bpm) => {
-                    let clamped = Bpm(bpm.0.clamp(TEMPO_MIN_BPM, TEMPO_MAX_BPM));
-                    self.engine.borrow_mut().set_bpm(clamped);
-                    params_changed = true;
-                }
                 InputCommand::TempoDelta(d) => {
                     let mut eng = self.engine.borrow_mut();
-                    let nb = (eng.params.bpm.0 + d).clamp(TEMPO_MIN_BPM, TEMPO_MAX_BPM);
+                    let nb = (eng.params.bpm.0 + d).clamp(Bpm::LIVE_MIN, Bpm::LIVE_MAX);
                     eng.set_bpm(Bpm(nb));
                     params_changed = true;
                 }
@@ -165,11 +151,6 @@ impl<'a> FrameContext<'a> {
                 InputCommand::VoiceReseed(v) => {
                     self.engine.borrow_mut().reseed_voice(v, None);
                     log::info!("[click] reseed voice {}", v.0);
-                }
-                InputCommand::ControlPulse(idx) => {
-                    if let Some(p) = self.visual.control_pulse.get_mut(idx) {
-                        *p = 1.0;
-                    }
                 }
                 InputCommand::Ripple(uv) => self.visual.pending_ripples.push(uv),
             }

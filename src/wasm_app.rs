@@ -141,22 +141,6 @@ fn wire_overlay_buttons(audio_ctx: &web::AudioContext, paused: &Rc<RefCell<bool>
     }
 }
 
-fn wire_help_button(
-    audio_ctx: &web::AudioContext,
-    queue: &Rc<RefCell<VecDeque<events::InputCommand>>>,
-) {
-    if let Some(doc) = dom::window_document() {
-        let audio_ctx = audio_ctx.clone();
-        let queue = queue.clone();
-        dom::add_click_listener(&doc, "help-toggle", move || {
-            _ = audio_ctx.resume();
-            queue
-                .borrow_mut()
-                .push_back(events::InputCommand::ToggleHelp);
-        });
-    }
-}
-
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
@@ -294,21 +278,17 @@ async fn init() -> anyhow::Result<()> {
                 // ---------------- Interaction state ----------------
                 let mouse_state = Rc::new(RefCell::new(input::MouseState::default()));
                 let hover_index = Rc::new(RefCell::new(None::<usize>));
-                let hover_control = Rc::new(RefCell::new(None::<crate::core::ControlId>));
                 let drag_state = Rc::new(RefCell::new(input::DragState::default()));
 
-                // Keyboard controls and corner touch help toggle
+                // Keyboard controls
                 events::wire_global_keydown(input_queue.clone(), audio_ctx.clone());
-                wire_help_button(&audio_ctx, &input_queue);
 
                 // Pointer handlers (move/down/up) with direct low-latency click-to-play audio
                 events::wire_input_handlers(events::InputWiring {
                     canvas: canvas_for_click_inner.clone(),
                     engine: engine.clone(),
-                    composition: composition.clone(),
                     mouse_state: mouse_state.clone(),
                     hover_index: hover_index.clone(),
-                    hover_control: hover_control.clone(),
                     drag_state: drag_state.clone(),
                     queue: input_queue.clone(),
                     audio: events::pointer::ClickAudioTarget {
@@ -359,9 +339,6 @@ async fn init() -> anyhow::Result<()> {
                     interaction: frame::InteractionState {
                         canvas: canvas_for_click_inner.clone(),
                         mouse: mouse_state.clone(),
-                        hover_index: hover_index.clone(),
-                        hover_control: hover_control.clone(),
-                        drag_state: drag_state.clone(),
                         prev_uv: [0.5, 0.5],
                         swirl_energy: 0.0,
                         swirl_pos: [0.5, 0.5],
@@ -377,10 +354,6 @@ async fn init() -> anyhow::Result<()> {
                         last_instant: Instant::now(),
                         pulse_energy: [0.0, 0.0, 0.0],
                         voice_pitch: [0.0, 0.0, 0.0],
-                        control_hover_anim: [0.0; 4],
-                        control_pulse: [0.0; 4],
-                        voice_hover_anim: [0.0; 3],
-                        beat_phase: 0.0,
                     },
                     composition: frame::CompositionState {
                         arrangement: composition.clone(),

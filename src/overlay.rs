@@ -108,39 +108,6 @@ pub fn update_hint(
     }
 }
 
-/// Position and show (or hide) the floating tooltip pill for hovered 3D controls.
-pub fn update_tooltip(document: &web::Document, label: Option<&str>, px_x: f32, px_y: f32) {
-    let Some(el) = document.get_element_by_id("control-tooltip") else {
-        return;
-    };
-    match label {
-        Some(text) => {
-            el.set_text_content(Some(text));
-            let style = format!(
-                "left:{:.1}px;top:{:.1}px;opacity:1;",
-                px_x,
-                (px_y - 44.0).max(16.0)
-            );
-            _ = el.set_attribute("style", &style);
-        }
-        None => {
-            _ = el.set_attribute("style", "opacity:0;");
-        }
-    }
-}
-
-/// Show or hide the unobtrusive corner help button (hidden during composed-piece capture).
-pub fn set_help_button_visible(document: &web::Document, visible: bool) {
-    if let Some(el) = document.get_element_by_id("help-toggle") {
-        let cl = el.class_list();
-        if visible {
-            _ = cl.remove_1("hidden");
-        } else {
-            _ = cl.add_1("hidden");
-        }
-    }
-}
-
 /// Show the hint overlay
 pub fn show_hint(document: &web::Document) {
     if let Some(el) = document.get_element_by_id("hint-overlay") {

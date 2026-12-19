@@ -48,16 +48,12 @@ Every live tweak syncs cleanly to the URL hash (`#root=...&scale=...&bpm=...&fm=
 - Dedicated Web Worker lookahead scheduler (`scheduler-worker.js`) with a `setInterval` fallback keeps
   background-tab timing smooth; empty-space clicks quantise to the active scale, root, and detune
   and schedule immediately on the audio clock with a snappy click envelope.
-- Interactive in-scene 3D controls and spatial mixing visuals rendered in HDR before bloom: play/pause
-  orb, rotary tempo dial, regenerate trigger, scale/tuning prism selector, hover tooltips, drag
-  boundary, distance-scaled voice spheres with note-triggered embers, listener tether lines, and a
-  corner `?` help button for touch devices (all automatically hidden during composed-piece capture;
-  voice spread adapts smoothly on portrait screens).
-- WebGPU wave field: layered noise sheets with voice-reactive displacement, dynamic per-voice point
-  lighting, a pointer-driven swirl with inertial physics, and a 4-slot multi-ripple ring buffer — with
-  a palette that follows the current key and mode.
+- Pure unobstructed WebGPU wave field: layered noise sheets with voice-reactive displacement, dynamic
+  per-voice point lighting, a pointer-driven swirl with inertial physics, and a 4-slot multi-ripple
+  ring buffer — with a palette that follows the current key and mode, and portrait-aware spatial
+  voice spread on narrow screens.
 - HDR post-processing: bright-pass bloom, separable blur, ACES tonemap, vignette, and film grain.
-- Host-tested core (64 tests including cent-level tuning accuracy, URL preset roundtrips, and WGSL
+- Host-tested core (61 tests including cent-level tuning accuracy, URL preset roundtrips, and WGSL
   `naga` validation) plus a headless Playwright suite with SwiftShader WebGPU, `_headers`/`worker.js`
   policy checks, URL preset restoration, and deterministic offline-audio verification; host and
   `wasm32` `clippy -D warnings` clean.
@@ -96,22 +92,16 @@ time — with OK, ×, or `H` — starts playback.
 - `K`: toggle gradual harmonic drift (periodic fifth / neighbouring-mode modulation)
 - `[` / `]`: darken / brighten per-voice lowpass filters
 - `Enter` / `Esc`: enter / exit fullscreen
-- `H` (or top-right `?` button): toggle the help panel
+- `H`: toggle the help panel
 
-**In-scene 3D controls & Pointer**
+**Pointer**
 
-- Bottom control orbs (hover for tooltip; hidden during composed-piece capture):
-  - **Play / Pause orb**: warm pulsing amber when playing, calm blue when paused
-  - **Tempo dial**: drag vertically (40–240 BPM) or tap to step tempo
-  - **Regenerate orb**: reseed all voices and clear pattern memory
-  - **Tuning prism**: click to cycle all live modes, N-TET, and just tunings (`Shift`+click reverses)
 - Click empty space: play an immediate low-latency note quantised to the active scale, root, and detune (pitch from horizontal position, velocity from vertical) and spawn a ripple
 - Click a voice: toggle mute (`Alt`+click solos, `Shift`+click reseeds)
-- Drag a voice: reposition it inside the spatial boundary; HRTF panning, reverb/delay sends, and filters follow
+- Drag a voice: reposition it in the spatial field; HRTF panning, reverb/delay sends, and filters follow
 - Move the pointer: drive the swirl distortion field
 
-Touch drives all three voices (compressed onto portrait screens while preserving full stereo pan),
-the four bottom control orbs, and the top-right `?` help button.
+Touch drives the same click, drag, and swirl gestures (voice spread compresses smoothly on portrait screens while preserving full stereo pan).
 
 ## Requirements
 
@@ -181,16 +171,15 @@ when `CLOUDFLARE_DEPLOY_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are configured.
 
 ## Project Structure
 
-- `src/core/music.rs`, `src/core/synth.rs`, `src/core/controls.rs`, `src/core/session.rs` —
-  generative music engine, ADSR/FM/filter/grid/pattern-memory types, shared 3D control geometry, and
-  shareable URL hash session presets
+- `src/core/music.rs`, `src/core/synth.rs`, `src/core/session.rs` — generative music engine,
+  ADSR/FM/filter/grid/pattern-memory types, and shareable URL hash session presets
 - `src/audio/` — modular WebAudio graph (`mod.rs`, `dsp.rs`, `buses.rs`, `voices.rs`, `synth.rs`)
 - `src/scheduler.rs`, `scheduler-worker.js` — Web Worker lookahead scheduler (with `setInterval` fallback)
-- `src/render.rs`, `src/render/` — WebGPU pipeline (waves, controls/spatial overlay, bloom, post, targets)
-- `src/events/` — keyboard and pointer input (direct low-latency click-to-play + 3D control picking)
+- `src/render.rs`, `src/render/` — WebGPU pipeline (waves, bloom, post, targets)
+- `src/events/` — keyboard and pointer input (direct low-latency click-to-play + voice picking/drag)
 - `src/frame/` — modular animation loop (`mod.rs`, `state.rs`, `commands.rs`, `systems.rs`)
 - `src/wasm_app.rs` — WASM entry point and initialisation
-- `shaders/` — WGSL shaders (`waves.wgsl`, `controls.wgsl`, `post.wgsl`)
+- `shaders/` — WGSL shaders (`waves.wgsl`, `post.wgsl`)
 - `scripts/assemble-dist.mjs`, `scripts/verify-build.mjs` — clean deploy assembly and artifact/policy checks
 - `index.html`, `_headers`, `worker.js`, `wrangler.toml` — web front-end and deployment
 

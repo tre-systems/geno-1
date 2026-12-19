@@ -20,14 +20,6 @@ async function gotoWithRetry(page, url, totalTimeoutMs = 15000, intervalMs = 300
   }
 }
 
-function controlUv(index, aspect) {
-  const safeAspect = Math.max(aspect, 0.4);
-  const spacingU = Math.min(Math.max(0.145 / safeAspect, 0.068), 0.215);
-  const u = 0.5 + (index - 1.5) * spacingU;
-  const v = index === 1 || index === 2 ? 0.876 : 0.89;
-  return [u, v];
-}
-
 async function waitForAppReady(page) {
   return page.evaluate(async () => {
     const started = performance.now();
@@ -238,56 +230,6 @@ async function verifyHeadersPolicy() {
 
     const engineStarted = logs.some((l) => l.includes("[engine] voices="));
     if (engineStarted) {
-      const aspect = box.w / Math.max(box.h, 1);
-      const clickControl = async (idx) => {
-        const [u, v] = controlUv(idx, aspect);
-        const x = u * box.w;
-        const y = v * box.h;
-        await page.mouse.move(x, y);
-        await page.mouse.click(x, y);
-        await waitFrames(page, 2);
-      };
-
-      const pausedBefore = logs.filter((l) => l.includes("[keys] paused=")).length;
-      await clickControl(0); // Play/Pause orb
-      if (logs.filter((l) => l.includes("[keys] paused=")).length <= pausedBefore) {
-        throw new Error("Play/Pause 3D control orb did not toggle pause state");
-      }
-      await clickControl(0); // Resume
-
-      // Drag Tempo Dial orb upward to raise BPM, then verify hint overlay updates.
-      {
-        const [tu, tv] = controlUv(1, aspect);
-        const tx = tu * box.w;
-        const ty = tv * box.h;
-        await page.mouse.move(tx, ty);
-        await page.mouse.down();
-        await page.mouse.move(tx, ty - box.h * 0.12, { steps: 4 });
-        await page.mouse.up();
-        await waitFrames(page, 2);
-        const tempoHint = await page.$eval("#hint-overlay", (el) => el.textContent);
-        const m = tempoHint.match(/BPM:\s*(\d+)/);
-        if (!m || Number(m[1]) <= 90) {
-          throw new Error(`Tempo dial vertical drag did not increase BPM (hint: "${tempoHint}")`);
-        }
-        await page.mouse.move(tx, ty);
-        await page.mouse.down();
-        await page.mouse.move(tx, ty + box.h * 0.12, { steps: 4 });
-        await page.mouse.up();
-        await waitFrames(page, 2);
-      }
-
-      const reseedBefore = logs.filter((l) => l.includes("[keys] reseeded all voices")).length;
-      await clickControl(2); // Regenerate orb
-      if (logs.filter((l) => l.includes("[keys] reseeded all voices")).length <= reseedBefore) {
-        throw new Error("Regenerate 3D control orb did not reseed voices");
-      }
-
-      await clickControl(3); // Scale selector orb
-      if (!logs.some((l) => l.includes("[control] scale="))) {
-        throw new Error("Scale selector 3D control orb did not cycle tuning");
-      }
-
       // Empty-space click triggers an immediate scale-quantised one-shot note.
       const noteBefore = logs.filter((l) => l.includes("[click] note voice")).length;
       await page.mouse.click(box.w * 0.25, box.h * 0.25);
@@ -307,18 +249,7 @@ async function verifyHeadersPolicy() {
       if (!logs.some((l) => l.includes("[mouse] begin drag on voice 0"))) {
         throw new Error("Voice 0 drag did not begin");
       }
-      console.log(
-        "[controls] 3D orb play/pause, tempo drag, regenerate, tuning, voice drag & quantised click passed"
-      );
-
-      // Corner '?' touch help toggle reopens the help overlay without a keyboard.
-      await page.click("#help-toggle");
-      await waitFrames(page, 2);
-      if ((await isOverlayHidden()) !== "visible") {
-        throw new Error("Corner '?' help button did not reopen start overlay");
-      }
-      await page.click("#overlay-close");
-      await waitFrames(page, 2);
+      console.log("[pointer] voice drag & quantised click-to-play passed");
     }
 
     // Press H to show overlay again

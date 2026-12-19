@@ -161,6 +161,23 @@ pub const MODES_ORDER: [&[f32]; 7] = [
     IONIAN, DORIAN, PHRYGIAN, LYDIAN, MIXOLYDIAN, AEOLIAN, LOCRIAN,
 ];
 
+/// Full catalog of all 13 live scales (microtonal N-TET, just intonation, and diatonic modes).
+pub const LIVE_SCALES: [&[f32]; 13] = [
+    TET31_PENTATONIC,
+    TET19_PENTATONIC,
+    TET24_PENTATONIC,
+    DRIFT_JUST_PENTATONIC,
+    DRIFT_DORIAN_JUST,
+    C_MAJOR_PENTATONIC,
+    IONIAN,
+    DORIAN,
+    PHRYGIAN,
+    LYDIAN,
+    MIXOLYDIAN,
+    AEOLIAN,
+    LOCRIAN,
+];
+
 /// Random generative scheduler producing `NoteEvent`s on an eighth-note grid.
 ///
 /// The engine maintains per-voice state and RNGs. On each tick, it advances an

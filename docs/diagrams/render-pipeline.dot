@@ -14,7 +14,7 @@ digraph RenderPipeline {
     label=<
       <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">
         <TR><TD><FONT POINT-SIZE="34"><B>Render Pipeline</B></FONT></TD></TR>
-        <TR><TD><FONT POINT-SIZE="15" COLOR="#6d4d8d">Waves + 3D controls → HDR, then bloom (ping-pong) and an ACES composite to the swapchain.</FONT></TD></TR>
+        <TR><TD><FONT POINT-SIZE="15" COLOR="#6d4d8d">Waves → HDR, then bloom (ping-pong) and an ACES composite to the swapchain.</FONT></TD></TR>
       </TABLE>
     >,
     labelloc=t,
@@ -63,7 +63,6 @@ digraph RenderPipeline {
     ];
 
     WAVES [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Waves pass</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">waves.wgsl: noise sheets,<BR/>swirl, voice light, 4× ripples</FONT></TD></TR></TABLE>>];
-    CTRL  [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Controls pass</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">controls.wgsl: 3D orbs,<BR/>voice spheres, embers, tethers</FONT></TD></TR></TABLE>>];
     HDR   [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>HDR target</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">Rgba16Float, full-res</FONT></TD></TR></TABLE>>, shape=cylinder, height=0.95, fillcolor="#efe9fb:#ffffff"];
     BRIGHT[label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Bright pass</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">threshold extract</FONT></TD></TR></TABLE>>];
     BLA   [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>bloom_a</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">half-res</FONT></TD></TR></TABLE>>, shape=cylinder, height=0.85, fillcolor="#efe9fb:#ffffff"];
@@ -72,7 +71,7 @@ digraph RenderPipeline {
     BLURV [label=<<B>Blur V</B>>];
     COMP  [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Composite</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="14">post.wgsl: ACES tonemap,<BR/>exposure, vignette, grain</FONT></TD></TR></TABLE>>, penwidth=3.0];
 
-    WAVES -> CTRL -> HDR;
+    WAVES -> HDR;
     HDR -> BRIGHT;
     BRIGHT -> BLA;
     BLA -> BLURH -> BLB -> BLURV;

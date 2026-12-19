@@ -46,7 +46,6 @@ impl<'a> FrameContext<'a> {
         self.apply_input_commands();
         self.sync_harmonic_drift_hint();
         self.update_pulses(dt_sec);
-        self.update_controls_ui(dt_sec);
         self.update_swirl_and_fx(dt_sec);
         self.update_spatial_audio();
         self.update_sculpture_audio();

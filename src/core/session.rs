@@ -1,7 +1,6 @@
 //! Shareable URL hash presets (`#root=D&scale=31tet&bpm=86&...`) for reproducing
 //! and sharing Geno-1 moods and generative sessions without any backend storage.
 
-use super::controls::{TEMPO_MAX_BPM, TEMPO_MIN_BPM};
 use super::music::{
     MusicEngine, AEOLIAN, C_MAJOR_PENTATONIC, DORIAN, DRIFT_DORIAN_JUST, DRIFT_JUST_PENTATONIC,
     IONIAN, LOCRIAN, LYDIAN, MIXOLYDIAN, PHRYGIAN, TET19_PENTATONIC, TET24_PENTATONIC,
@@ -50,7 +49,7 @@ impl SessionSnapshot {
     pub fn apply_to_engine(&self, engine: &mut MusicEngine) {
         engine.params.root = self.root;
         engine.params.scale = self.scale;
-        engine.set_bpm(Bpm(self.bpm.0.clamp(TEMPO_MIN_BPM, TEMPO_MAX_BPM)));
+        engine.set_bpm(Bpm(self.bpm.0.clamp(Bpm::LIVE_MIN, Bpm::LIVE_MAX)));
         engine.set_detune_cents(self.detune);
         engine.fm_preset = self.fm;
         engine.grid = self.grid;
@@ -68,7 +67,7 @@ impl SessionSnapshot {
         let mut parts = vec![
             format!("root={}", root_slug(self.root)),
             format!("scale={}", scale_slug(self.scale)),
-            format!("bpm={:.0}", self.bpm.0.clamp(TEMPO_MIN_BPM, TEMPO_MAX_BPM)),
+            format!("bpm={:.0}", self.bpm.0.clamp(Bpm::LIVE_MIN, Bpm::LIVE_MAX)),
         ];
         if self.detune.0.abs() >= 0.5 {
             parts.push(format!("detune={:.0}", self.detune.clamped().0));
@@ -125,7 +124,7 @@ impl SessionSnapshot {
                 "bpm" => {
                     if let Ok(b) = v.parse::<f32>() {
                         if b.is_finite() {
-                            out.bpm = Bpm(b.clamp(TEMPO_MIN_BPM, TEMPO_MAX_BPM));
+                            out.bpm = Bpm(b.clamp(Bpm::LIVE_MIN, Bpm::LIVE_MAX));
                             matched = true;
                         }
                     }

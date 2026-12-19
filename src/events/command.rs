@@ -5,7 +5,7 @@
 //! Continuous manipulation (voice drag, pointer swirl) stays frame-coupled and is
 //! intentionally *not* represented here.
 
-use crate::core::{Bpm, Cents, MidiNote, VoiceIndex};
+use crate::core::{Cents, MidiNote, VoiceIndex};
 use crate::events::keymap::{mode_scale_for_digit, root_midi_for_key};
 
 /// A discrete user intent, applied by the frame loop.
@@ -13,14 +13,11 @@ use crate::events::keymap::{mode_scale_for_digit, root_midi_for_key};
 pub enum InputCommand {
     SetRoot(MidiNote),
     SetScale(&'static [f32]),
-    CycleScale(i32),
     PresetPentatonic,
     CycleJustTuning,
     ReseedAll,
     RandomizeRootMode,
     TogglePause,
-    /// Set absolute BPM (clamped to the live 40..=240 range).
-    SetBpm(Bpm),
     /// Change in BPM (applied with the keyboard's 40..240 clamp).
     TempoDelta(f32),
     /// Change in master gain (clamped 0..1).
@@ -39,7 +36,6 @@ pub enum InputCommand {
     VoiceMute(VoiceIndex),
     VoiceSolo(VoiceIndex),
     VoiceReseed(VoiceIndex),
-    ControlPulse(usize),
     Ripple([f32; 2]),
 }
 

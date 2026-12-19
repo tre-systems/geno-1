@@ -59,7 +59,7 @@ digraph SystemOverview {
     ];
 
     B1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Canvas</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">#app-canvas: WebGPU surface +<BR/>pointer / keyboard target</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
-    B2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Overlay DOM</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">help panel, ? button, hint &amp; tooltips</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
+    B2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Overlay DOM</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">help panel (H) &amp; hint pill</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
     B3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Speakers</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">AudioContext.destination</FONT></TD></TR></TABLE>>, fillcolor="#edf7ff:#ffffff", color="#2f80ed"];
   }
 
@@ -82,7 +82,7 @@ digraph SystemOverview {
     A3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Frame loop</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">requestAnimationFrame; ordered systems</FONT></TD></TR></TABLE>>, fillcolor="#fff4d1:#fffaf0", color="#d39a00", penwidth=3.0];
     A4 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Music engine</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">core: seeded, deterministic</FONT></TD></TR></TABLE>>, fillcolor="#eaf8ef:#ffffff", color="#22865a"];
     A5 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>Web Audio graph</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">voices, panners, FX buses</FONT></TD></TR></TABLE>>, fillcolor="#e6fffb:#ffffff", color="#0f766e"];
-    A6 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>WebGPU renderer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">waves + 3D controls + bloom + post</FONT></TD></TR></TABLE>>, fillcolor="#f5f3ff:#ffffff", color="#7c3aed"];
+    A6 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD><B>WebGPU renderer</B></TD></TR><TR><TD CELLPADDING="4"><FONT POINT-SIZE="15">waves + bloom + post</FONT></TD></TR></TABLE>>, fillcolor="#f5f3ff:#ffffff", color="#7c3aed"];
 
     A1 -> A7 [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">start scheduler</FONT></TD></TR></TABLE>>];
     A1 -> A3 [label=<<TABLE BORDER="1" CELLBORDER="0" STYLE="ROUNDED" COLOR="#d7dee8" BGCOLOR="#ffffff" CELLSPACING="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#3d4a5c">start RAF</FONT></TD></TR></TABLE>>];

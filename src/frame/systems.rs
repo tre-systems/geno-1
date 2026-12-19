@@ -5,15 +5,10 @@ use crate::constants::{
     AMBIENT_CLEAR_SCALE, AMBIENT_PULSE_GAIN, ANALYSER_BINS_SAMPLED, ANALYSER_DB_FLOOR, CAMERA_Z,
     DIST_NORM_DIVISOR, D_SEND_BASE, D_SEND_CLAMP_MAX, D_SEND_SPAN, LEVEL_BASE, LEVEL_SPAN,
     PULSE_ENERGY_MAX, PULSE_MAX, R_SEND_BASE, R_SEND_CLAMP_MAX, R_SEND_SPAN, SEND_BOOST_COEFF,
-    Z_OFFSET,
 };
-use crate::core::{
-    control_uv, control_world_radius, live_sculpture_audio, scale_index, tempo_to_norm,
-    voice_world_spread, ControlId, PieceMoment, Waveform, LIVE_SCALES,
-};
-use crate::{input, overlay, render};
+use crate::core::{live_sculpture_audio, PieceMoment};
+use crate::input;
 use glam::Vec3;
-use web_sys as web;
 
 impl<'a> FrameContext<'a> {
     pub(crate) fn update_fps(&mut self, dt_sec: f32) {
@@ -72,98 +67,6 @@ impl<'a> FrameContext<'a> {
         }
         let mut pulses_ref = self.visual.pulses.borrow_mut();
         smooth_pulses(&mut pulses_ref, &mut self.visual.pulse_energy, dt_sec);
-    }
-
-    /// Animate hover/click feedback on the 3D control orbs, position the tooltip, and
-    /// toggle the corner help button cleanly during composed-piece capture.
-    pub(crate) fn update_controls_ui(&mut self, dt_sec: f32) {
-        let playing = !*self.paused.borrow();
-        if playing {
-            let bpm = self.engine.borrow().params.bpm.0.max(1.0);
-            self.visual.beat_phase = (self.visual.beat_phase + dt_sec * bpm / 60.0).fract();
-        }
-        let hover_ctrl = *self.interaction.hover_control.borrow();
-        let hover_voice = *self.interaction.hover_index.borrow();
-        let alpha = 1.0 - (-dt_sec / 0.08).exp();
-        let pulse_decay = (-dt_sec * 2.8).exp();
-
-        for i in 0..4 {
-            let target = if hover_ctrl.map(ControlId::index) == Some(i) {
-                1.0
-            } else {
-                0.0
-            };
-            self.visual.control_hover_anim[i] +=
-                (target - self.visual.control_hover_anim[i]) * alpha;
-            self.visual.control_pulse[i] *= pulse_decay;
-        }
-        for (i, anim) in self.visual.voice_hover_anim.iter_mut().enumerate() {
-            let target = if hover_voice == Some(i) { 1.0 } else { 0.0 };
-            *anim += (target - *anim) * alpha;
-        }
-
-        if let Some(doc) = web::window().and_then(|w| w.document()) {
-            let live_mode = self.composition.moment.is_none();
-            overlay::set_help_button_visible(&doc, live_mode);
-            let controls_visible = live_mode && overlay::is_hidden(&doc);
-            if !controls_visible {
-                overlay::update_tooltip(&doc, None, 0.0, 0.0);
-                return;
-            }
-            let rect = self.interaction.canvas.get_bounding_client_rect();
-            let cw = rect.width() as f32;
-            let ch = rect.height() as f32;
-            let aspect = self.interaction.canvas.width().max(1) as f32
-                / self.interaction.canvas.height().max(1) as f32;
-            if let Some(ctrl) = hover_ctrl {
-                let [u, v] = control_uv(ctrl, aspect);
-                let label = {
-                    let eng = self.engine.borrow();
-                    match ctrl {
-                        ControlId::PlayPause => {
-                            if playing {
-                                "Pause".to_string()
-                            } else {
-                                "Play".to_string()
-                            }
-                        }
-                        ControlId::TempoDial => {
-                            format!("Tempo · {:.0} BPM (drag / tap)", eng.params.bpm.0)
-                        }
-                        ControlId::Regenerate => "Regenerate voices".to_string(),
-                        ControlId::ScaleSelector => {
-                            format!("Tuning · {}", overlay::scale_name(eng.params.scale))
-                        }
-                    }
-                };
-                overlay::update_tooltip(&doc, Some(&label), u * cw, v * ch);
-            } else if let Some(vi) = hover_voice {
-                let eng = self.engine.borrow();
-                let spread = voice_world_spread(aspect);
-                let wp = eng.voices[vi].position * spread + Z_OFFSET;
-                let dz = (CAMERA_Z - wp.z).max(0.25);
-                let tan_half = (std::f32::consts::FRAC_PI_4 * 0.5).tan();
-                let u = wp.x / (dz * tan_half * aspect) * 0.5 + 0.5;
-                let v = 0.5 - wp.y / (dz * tan_half) * 0.5;
-                let shape = match eng.configs[vi].waveform {
-                    Waveform::Sine => "Sine",
-                    Waveform::Saw => "Saw",
-                    Waveform::Triangle => "Triangle",
-                };
-                let state = if eng.voices[vi].muted {
-                    "muted"
-                } else {
-                    "active"
-                };
-                let label = format!(
-                    "Voice {} ({shape}, {state}) · drag / click mute / Alt solo",
-                    vi + 1
-                );
-                overlay::update_tooltip(&doc, Some(&label), u * cw, v * ch);
-            } else {
-                overlay::update_tooltip(&doc, None, 0.0, 0.0);
-            }
-        }
     }
 
     /// Update the inertial swirl from pointer input or the composed-piece script.
@@ -349,56 +252,19 @@ impl<'a> FrameContext<'a> {
             let w = self.interaction.canvas.width();
             let h = self.interaction.canvas.height();
             g.resize_if_needed(w, h);
-            let (voice_positions, voice_muted, voice_dist_norm, tempo_norm, scale_norm) = {
-                let eng = self.engine.borrow();
-                let positions: Vec<Vec3> = eng.voices.iter().map(|v| v.position).collect();
-                let muted = std::array::from_fn(|i| eng.voices[i].muted);
-                let dists = std::array::from_fn(|i| {
-                    let pos = eng.voices[i].position;
-                    ((pos.x * pos.x + pos.z * pos.z).sqrt() / DIST_NORM_DIVISOR).clamp(0.0, 1.0)
-                });
-                let s_norm =
-                    scale_index(eng.params.scale) as f32 / (LIVE_SCALES.len() - 1).max(1) as f32;
-                (
-                    positions,
-                    muted,
-                    dists,
-                    tempo_to_norm(eng.params.bpm.0),
-                    s_norm,
-                )
-            };
-            let aspect = w.max(1) as f32 / h.max(1) as f32;
-            let controls_frame = render::ControlsFrame {
-                dock_alpha: if self.composition.moment.is_some() {
-                    0.0
-                } else {
-                    1.0
-                },
-                playing: !*self.paused.borrow(),
-                tempo_norm,
-                beat_phase: self.visual.beat_phase,
-                scale_norm,
-                drag_active: self.interaction.drag_state.borrow().active,
-                voice_muted,
-                voice_hover: self.visual.voice_hover_anim,
-                voice_dist_norm,
-                control_uv: std::array::from_fn(|i| {
-                    ControlId::from_index(i)
-                        .map(|id| control_uv(id, aspect))
-                        .unwrap_or([0.5, 0.88])
-                }),
-                control_hover: self.visual.control_hover_anim,
-                control_pulse: self.visual.control_pulse,
-                orb_radius_uv_y: control_world_radius(aspect)
-                    / (2.0 * CAMERA_Z * (std::f32::consts::FRAC_PI_4 * 0.5).tan()),
-            };
+            let voice_positions: Vec<Vec3> = self
+                .engine
+                .borrow()
+                .voices
+                .iter()
+                .map(|v| v.position)
+                .collect();
             let pulse_energy_snapshot: Vec<f32> = self.visual.pulses.borrow().clone();
             if let Err(e) = g.render(
                 dt_sec,
                 &voice_positions,
                 &pulse_energy_snapshot,
                 &self.visual.voice_pitch,
-                &controls_frame,
             ) {
                 log::error!("render error: {:?}", e);
             }

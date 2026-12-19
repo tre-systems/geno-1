@@ -4,8 +4,8 @@ use web_sys as web;
 #[inline]
 /// Compute a world-space ray from screen-space canvas coordinates.
 ///
-/// Uses the exact analytical pinhole projection matching the 45° vertical FOV camera
-/// at `(0, 0, camera_z)` looking toward the origin (same projection as `controls.wgsl`).
+/// Uses the exact analytical pinhole projection for a 45° vertical FOV camera
+/// at `(0, 0, camera_z)` looking toward the origin.
 pub fn screen_to_world_ray(
     canvas: &web::HtmlCanvasElement,
     sx: f32,

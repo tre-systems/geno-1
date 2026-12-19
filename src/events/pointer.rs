@@ -3,12 +3,9 @@ use crate::constants::{
     CAMERA_Z, CLICK_DUR_BASE_SEC, CLICK_DUR_SPAN_SEC, CLICK_VEL_BASE, CLICK_VEL_SPAN,
     ENGINE_DRAG_MAX_RADIUS, PICK_SPHERE_RADIUS, Z_OFFSET,
 };
-use crate::core::{
-    control_uv, control_world_position, control_world_radius, quantize_uvx_to_hz, tempo_after_drag,
-    voice_world_spread, AdsrEnvelope, Bpm, ControlId, MusicEngine, PieceArrangement, VoiceIndex,
-};
+use crate::core::{quantize_uvx_to_hz, AdsrEnvelope, MusicEngine, VoiceIndex};
 use crate::events::command::InputCommand;
-use crate::input::{self, DragKind};
+use crate::input::{self, voice_world_spread};
 use crate::render;
 use crate::scheduler::PulseQueue;
 use std::cell::RefCell;
@@ -33,10 +30,8 @@ pub struct ClickAudioTarget {
 pub struct InputWiring {
     pub canvas: web::HtmlCanvasElement,
     pub engine: Rc<RefCell<MusicEngine>>,
-    pub composition: Rc<RefCell<Option<PieceArrangement>>>,
     pub mouse_state: Rc<RefCell<input::MouseState>>,
     pub hover_index: Rc<RefCell<Option<usize>>>,
-    pub hover_control: Rc<RefCell<Option<ControlId>>>,
     pub drag_state: Rc<RefCell<input::DragState>>,
     pub queue: Rc<RefCell<VecDeque<InputCommand>>>,
     pub audio: ClickAudioTarget,
@@ -50,25 +45,6 @@ pub fn wire_input_handlers(w: InputWiring) {
 
 fn canvas_aspect(canvas: &web::HtmlCanvasElement) -> f32 {
     canvas.width().max(1) as f32 / canvas.height().max(1) as f32
-}
-
-fn hit_test_control(
-    canvas: &web::HtmlCanvasElement,
-    ro: glam::Vec3,
-    rd: glam::Vec3,
-) -> Option<ControlId> {
-    let aspect = canvas_aspect(canvas);
-    let hit_radius = control_world_radius(aspect) * 1.18;
-    let mut best = None::<(ControlId, f32)>;
-    for id in ControlId::ALL {
-        let center = control_world_position(id, aspect);
-        if let Some(t) = input::ray_sphere(ro, rd, center, hit_radius) {
-            if t >= 0.0 && best.is_none_or(|(_, bt)| t < bt) {
-                best = Some((id, t));
-            }
-        }
-    }
-    best.map(|(id, _)| id)
 }
 
 fn set_cursor(canvas: &web::HtmlCanvasElement, cursor: &str) {
@@ -94,24 +70,10 @@ fn wire_pointermove(w: &InputWiring) {
         }
 
         let ds_snapshot = *w.drag_state.borrow();
-        if ds_snapshot.active && ds_snapshot.kind == DragKind::TempoDial {
-            let [_, uvy] = input::pointer_canvas_uv(&ev, &w.canvas);
-            if (uvy - ds_snapshot.start_uv_y).abs() > 0.008 {
-                w.drag_state.borrow_mut().moved = true;
-            }
-            let bpm = tempo_after_drag(ds_snapshot.start_bpm, ds_snapshot.start_uv_y, uvy);
-            w.queue
-                .borrow_mut()
-                .push_back(InputCommand::SetBpm(Bpm(bpm)));
-            set_cursor(&w.canvas, "ns-resize");
-            return;
-        }
-
         let (ro, rd) = render::screen_to_world_ray(&w.canvas, pos.x, pos.y, CAMERA_Z);
         let spread = voice_world_spread(canvas_aspect(&w.canvas));
-        let controls_visible = w.composition.borrow().is_none();
 
-        if ds_snapshot.active && ds_snapshot.kind == DragKind::Voice {
+        if ds_snapshot.active {
             let [uvx, uvy] = input::pointer_canvas_uv(&ev, &w.canvas);
             if (uvx - ds_snapshot.start_uv_x).abs() > 0.008
                 || (uvy - ds_snapshot.start_uv_y).abs() > 0.008
@@ -138,26 +100,6 @@ fn wire_pointermove(w: &InputWiring) {
                 }
             }
             set_cursor(&w.canvas, "grabbing");
-            return;
-        }
-
-        let hit_ctrl = if controls_visible {
-            hit_test_control(&w.canvas, ro, rd)
-        } else {
-            None
-        };
-        *w.hover_control.borrow_mut() = hit_ctrl;
-
-        if let Some(ctrl) = hit_ctrl {
-            *w.hover_index.borrow_mut() = None;
-            set_cursor(
-                &w.canvas,
-                if ctrl == ControlId::TempoDial {
-                    "ns-resize"
-                } else {
-                    "pointer"
-                },
-            );
             return;
         }
 
@@ -205,57 +147,32 @@ fn wire_pointerdown(w: &InputWiring) {
 
         // Re-test on pointerdown so touch taps (without a prior hover move) pick accurately.
         let (ro, rd) = render::screen_to_world_ray(&w.canvas, pos.x, pos.y, CAMERA_Z);
-        let controls_visible = w.composition.borrow().is_none();
-        let hit_ctrl = if controls_visible {
-            hit_test_control(&w.canvas, ro, rd)
-        } else {
-            None
-        };
-        *w.hover_control.borrow_mut() = hit_ctrl;
-
-        if hit_ctrl == Some(ControlId::TempoDial) {
-            let [_, uvy] = input::pointer_canvas_uv(&ev, &w.canvas);
-            let start_bpm = w.engine.borrow().params.bpm.0;
-            *w.drag_state.borrow_mut() = input::DragState {
-                active: true,
-                kind: DragKind::TempoDial,
-                voice: 0,
-                plane_z_world: 0.0,
-                start_bpm,
-                start_uv_x: 0.0,
-                start_uv_y: uvy,
-                moved: false,
-            };
-        } else if hit_ctrl.is_none() {
-            let spread = voice_world_spread(canvas_aspect(&w.canvas));
-            let mut best = None::<(usize, f32)>;
-            {
-                let eng = w.engine.borrow();
-                for (i, v) in eng.voices.iter().enumerate() {
-                    let center_world = v.position * spread + Z_OFFSET;
-                    if let Some(t) = input::ray_sphere(ro, rd, center_world, PICK_SPHERE_RADIUS) {
-                        if t >= 0.0 && best.is_none_or(|(_, bt)| t < bt) {
-                            best = Some((i, t));
-                        }
+        let spread = voice_world_spread(canvas_aspect(&w.canvas));
+        let mut best = None::<(usize, f32)>;
+        {
+            let eng = w.engine.borrow();
+            for (i, v) in eng.voices.iter().enumerate() {
+                let center_world = v.position * spread + Z_OFFSET;
+                if let Some(t) = input::ray_sphere(ro, rd, center_world, PICK_SPHERE_RADIUS) {
+                    if t >= 0.0 && best.is_none_or(|(_, bt)| t < bt) {
+                        best = Some((i, t));
                     }
                 }
             }
-            *w.hover_index.borrow_mut() = best.map(|(i, _)| i);
-            if let Some((i, _)) = best {
-                let [uvx, uvy] = input::pointer_canvas_uv(&ev, &w.canvas);
-                let plane_z = w.engine.borrow().voices[i].position.z * spread.z + Z_OFFSET.z;
-                *w.drag_state.borrow_mut() = input::DragState {
-                    active: true,
-                    kind: DragKind::Voice,
-                    voice: i,
-                    plane_z_world: plane_z,
-                    start_bpm: 0.0,
-                    start_uv_x: uvx,
-                    start_uv_y: uvy,
-                    moved: false,
-                };
-                log::info!("[mouse] begin drag on voice {}", i);
-            }
+        }
+        *w.hover_index.borrow_mut() = best.map(|(i, _)| i);
+        if let Some((i, _)) = best {
+            let [uvx, uvy] = input::pointer_canvas_uv(&ev, &w.canvas);
+            let plane_z = w.engine.borrow().voices[i].position.z * spread.z + Z_OFFSET.z;
+            *w.drag_state.borrow_mut() = input::DragState {
+                active: true,
+                voice: i,
+                plane_z_world: plane_z,
+                start_uv_x: uvx,
+                start_uv_y: uvy,
+                moved: false,
+            };
+            log::info!("[mouse] begin drag on voice {}", i);
         }
         _ = w.canvas.set_pointer_capture(ev.pointer_id());
         ev.prevent_default();
@@ -270,31 +187,15 @@ fn wire_pointerup(w: &InputWiring) {
 
     let closure = wasm_bindgen::closure::Closure::wrap(Box::new(move |ev: web::PointerEvent| {
         if let Some(target) = ev.target().and_then(|t| t.dyn_into::<web::Element>().ok()) {
-            if matches!(
-                target.id().as_str(),
-                "help-toggle" | "overlay-close" | "overlay-ok"
-            ) {
+            if matches!(target.id().as_str(), "overlay-close" | "overlay-ok") {
                 w.mouse_state.borrow_mut().down = false;
                 return;
             }
         }
         let ds = *w.drag_state.borrow();
-        let hover_ctrl = *w.hover_control.borrow();
         let hover_voice = *w.hover_index.borrow();
 
-        if ds.active && ds.kind == DragKind::TempoDial {
-            w.drag_state.borrow_mut().active = false;
-            if !ds.moved {
-                // Quick tap nudges tempo cleanly across the ambient-to-energetic range.
-                let cur = w.engine.borrow().params.bpm.0;
-                let next = if cur >= 195.0 { 60.0 } else { cur + 10.0 };
-                let mut queue = w.queue.borrow_mut();
-                queue.push_back(InputCommand::SetBpm(Bpm(next)));
-                queue.push_back(InputCommand::ControlPulse(ControlId::TempoDial.index()));
-                let uv = control_uv(ControlId::TempoDial, canvas_aspect(&w.canvas));
-                queue.push_back(InputCommand::Ripple(uv));
-            }
-        } else if ds.active && ds.kind == DragKind::Voice {
+        if ds.active {
             w.drag_state.borrow_mut().active = false;
             if !ds.moved {
                 if let Some(i) = hover_voice {
@@ -308,21 +209,6 @@ fn wire_pointerup(w: &InputWiring) {
                     w.queue.borrow_mut().push_back(cmd);
                 }
             }
-        } else if let Some(ctrl) = hover_ctrl {
-            let aspect = canvas_aspect(&w.canvas);
-            let uv = control_uv(ctrl, aspect);
-            let mut queue = w.queue.borrow_mut();
-            match ctrl {
-                ControlId::PlayPause => queue.push_back(InputCommand::TogglePause),
-                ControlId::TempoDial => {}
-                ControlId::Regenerate => queue.push_back(InputCommand::ReseedAll),
-                ControlId::ScaleSelector => {
-                    let delta = if ev.shift_key() { -1 } else { 1 };
-                    queue.push_back(InputCommand::CycleScale(delta));
-                }
-            }
-            queue.push_back(InputCommand::ControlPulse(ctrl.index()));
-            queue.push_back(InputCommand::Ripple(uv));
         } else if let Some(i) = hover_voice {
             let cmd = if ev.alt_key() {
                 InputCommand::VoiceSolo(VoiceIndex(i))

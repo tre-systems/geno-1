@@ -37,6 +37,8 @@ impl Cents {
 impl Bpm {
     pub const MIN: f32 = 1.0;
     pub const MAX: f32 = 400.0;
+    pub const LIVE_MIN: f32 = 40.0;
+    pub const LIVE_MAX: f32 = 240.0;
 
     /// Clamp to a musically valid tempo range.
     pub fn clamped(self) -> Self {

@@ -60,14 +60,14 @@ code, and new code should fit one of them rather than inventing a parallel mecha
 - **Pure functions for math/lookup.** [`midi_to_hz`](../src/core/music.rs),
   [`quantize_uvx_to_hz`](../src/core/music.rs), [`harmony_color`](../src/core/music.rs) (root +
   scale → scene colour), [`scale_name`](../src/core/music.rs),
-  [`control_uv` / `control_world_position` / `voice_world_spread`](../src/core/controls.rs),
   [`SessionSnapshot`](../src/core/session.rs) (URL hash preset serialisation/restoration),
-  [`ray_sphere` / `nearest_index_by_uvx`](../src/input.rs), [`screen_to_world_ray`](../src/camera.rs),
+  [`ray_sphere` / `nearest_index_by_uvx` / `voice_world_spread`](../src/input.rs),
+  [`screen_to_world_ray`](../src/camera.rs),
   [`root_midi_for_key` / `mode_scale_for_digit`](../src/events/keymap.rs), and
-  [`command_for_key`](../src/events/command.rs) are pure and host-tested. The 64 host tests include
+  [`command_for_key`](../src/events/command.rs) are pure and host-tested. The 61 host tests include
   a golden snapshot of the engine's seeded note sequence, cent-level tuning accuracy across all 13
-  scales, URL hash preset roundtrip and bounds checks, click quantisation, harmonic drift, 3D
-  control and portrait layout checks, and `naga` validation of all three WGSL shaders.
+  scales, URL hash preset roundtrip and bounds checks, click quantisation, harmonic drift, portrait
+  voice framing, and `naga` validation of both WGSL shaders.
 
 ### Input
 
@@ -78,9 +78,9 @@ code, and new code should fit one of them rather than inventing a parallel mecha
   normal command, not a separate listener. The closure also resumes the `AudioContext`, as the overlay
   buttons do: browsers unlock audio only inside the gesture, and the frame loop runs after it.
 - **One input command queue (plus low-latency note trigger).** Discrete intents — keyboard actions,
-  in-scene control clicks, tempo dial updates, voice mute/solo/reseed, control pulses, and ripples —
-  are pushed as [`InputCommand`](../src/events/command.rs) values onto a shared `VecDeque` and drained
-  in [`FrameContext::apply_input_commands`](../src/frame/commands.rs). Empty-space click-to-play notes bypass
+  voice mute/solo/reseed, and ripples — are pushed as [`InputCommand`](../src/events/command.rs)
+  values onto a shared `VecDeque` and drained in
+  [`FrameContext::apply_input_commands`](../src/frame/commands.rs). Empty-space click-to-play notes bypass
   the queue and schedule directly on `AudioContext::current_time()` with `AdsrEnvelope::CLICK` inside
   [`pointer.rs`](../src/events/pointer.rs) (also resuming `AudioContext` on `pointerdown`), cutting
   gesture latency while keeping ripples and UI updates frame-ordered.
@@ -104,8 +104,8 @@ code, and new code should fit one of them rather than inventing a parallel mecha
   `VisualState`, `CompositionState`) and delegates command draining to
   [`commands.rs`](../src/frame/commands.rs) and ordered per-frame systems to
   [`systems.rs`](../src/frame/systems.rs): `apply_input_commands` → `sync_harmonic_drift_hint` →
-  `update_pulses` → `update_controls_ui` → `update_swirl_and_fx` → `update_spatial_audio` →
-  `update_sculpture_audio` → `update_ambient` → `render_scene`.
+  `update_pulses` → `update_swirl_and_fx` → `update_spatial_audio` → `update_sculpture_audio` →
+  `update_ambient` → `render_scene`.
 - **Interior mutability with scoped borrows.** Shared mutable state — the engine, `paused`, the input
   queue, the visual `pulses`, and the pointer's hover/drag state — is held in `Rc<RefCell<_>>` and
   shared between the RAF loop and the event closures. Borrows are deliberately scoped and dropped before
@@ -181,20 +181,13 @@ References: [Web Audio API](https://developer.mozilla.org/en-US/docs/Web/API/Web
 
 See the [render pipeline diagram](diagrams/render-pipeline.png) for the passes: a fullscreen **waves**
 pass (`waves.wgsl`) writes layered noise sheets with swirl displacement, per-voice displacement and
-point lighting, and a 4-slot concurrent ripple ring buffer into an HDR (`Rgba16Float`) target; a
-**controls** pass (`controls.wgsl`) blends smoked-glass 3D control orbs, portrait-aware spatial voice
-spheres with note-triggered embers, listener tether lines, and the drag boundary into the same HDR
-target (faded to zero during composed-piece capture); then a **bright** pass extracts highlights, a
-**separable blur** builds bloom, and a **composite** pass applies ACES tonemapping, vignette, a hue
-warp, and film grain to the swapchain (`post.wgsl`).
+point lighting, and a 4-slot concurrent ripple ring buffer into an HDR (`Rgba16Float`) target; then a
+**bright** pass extracts highlights, a **separable blur** builds bloom, and a **composite** pass
+applies ACES tonemapping, vignette, a hue warp, and film grain to the swapchain (`post.wgsl`).
 
 - **Resource-bundle structs + factories** (the GPU mirror of the audio side):
-  [`WavesResources` / `create_waves_resources`](../src/render/waves.rs),
-  [`ControlsResources` / `create_controls_resources`](../src/render/controls.rs), `PostResources`,
+  [`WavesResources` / `create_waves_resources`](../src/render/waves.rs), `PostResources`,
   `RenderTargets`, with shared builders [`create_color_texture` / `make_post_pipeline`](../src/render/helpers.rs).
-- **Shared control geometry.** [`core/controls.rs`](../src/core/controls.rs) computes the control orb
-  UVs, world positions, and radii consumed by both CPU ray-picking and `controls.wgsl` projection so
-  hit targets and visuals never drift apart.
 - **`#[repr(C)]` Pod uniforms.** GPU-facing data is `bytemuck::Pod` / `Zeroable` (`WavesUniforms`,
   `VoicePacked`) uploaded straight to uniform buffers ([`waves.rs`](../src/render/waves.rs)).
 - **Ping-pong offscreen targets.** Bloom runs HDR → half-res `bloom_a` / `bloom_b` ping-pong, recreated
@@ -237,14 +230,14 @@ Patterns worth extending (see [`TODO.md`](TODO.md) for the full backlog):
 
 | Module | Path | Role | Host-testable |
 | --- | --- | --- | --- |
-| **core** | [`src/core/`](../src/core/) | Generative engine, scales, synth/grid/memory types (`synth.rs`), 3D control geometry (`controls.rs`), URL hash presets (`session.rs`), and domain units (`units.rs`). | ✅ |
+| **core** | [`src/core/`](../src/core/) | Generative engine, scales, synth/grid/memory types (`synth.rs`), URL hash presets (`session.rs`), and domain units (`units.rs`). | ✅ |
 | **piece** | [`src/core/piece.rs`](../src/core/piece.rs) | Drift Lattice arrangement, scripted macro controls, and continuous audio targets. | ✅ |
-| **input** | [`src/input.rs`](../src/input.rs) | Pure picking math (`ray_sphere`, nearest-by-UV) + pointer/drag state. | ✅ |
-| **events** | [`src/events/`](../src/events/) | `keymap` + `command` (pure, tested), `keyboard`, and `pointer` (3D control picking + direct low-latency click-to-play). | partial |
+| **input** | [`src/input.rs`](../src/input.rs) | Pure picking math (`ray_sphere`, nearest-by-UV, portrait voice spread) + pointer/drag state. | ✅ |
+| **events** | [`src/events/`](../src/events/) | `keymap` + `command` (pure, tested), `keyboard`, and `pointer` (voice picking/drag + direct low-latency click-to-play). | partial |
 | **audio** | [`src/audio/`](../src/audio/) | Modular Web Audio graph (`mod.rs`, `dsp.rs`, `buses.rs`, `voices.rs`, `synth.rs`) with ADSR, optional FM, and dual filters. | wasm-only |
 | **mastering** | [`src/mastering.rs`](../src/mastering.rs) | Offline mastering, loudness/peak analysis, and 24-bit WAV encoding. | ✅ |
 | **scheduler** | [`src/scheduler.rs`](../src/scheduler.rs), [`scheduler-worker.js`](../scheduler-worker.js) | Web Worker lookahead audio-clock scheduler (with `setInterval` fallback): drives `engine.step`, schedules notes, emits timed pulses. | wasm-only |
-| **render** | [`src/render.rs`](../src/render.rs), [`src/render/`](../src/render/) | WebGPU pipelines: waves, 3D controls & spatial mixing visuals, bloom, post, targets. | wasm-only |
+| **render** | [`src/render.rs`](../src/render.rs), [`src/render/`](../src/render/) | WebGPU pipelines: waves, bloom, post, targets. | wasm-only |
 | **frame** | [`src/frame/`](../src/frame/) | Modular RAF loop (`mod.rs`, `state.rs`, `commands.rs`, `systems.rs`) with focused audio/interaction/visual/composition sub-states. | wasm-only |
 | **wasm_app** | [`src/wasm_app.rs`](../src/wasm_app.rs) | `#[wasm_bindgen(start)]` entry; builds the graph, wires input, starts the loop. | wasm-only |
 | **constants** | [`src/constants.rs`](../src/constants.rs) | Tuning constants and the runtime `Config`. | wasm-only |
