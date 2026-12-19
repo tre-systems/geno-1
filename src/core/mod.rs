@@ -1,12 +1,14 @@
 pub mod controls;
 pub mod music;
 pub mod piece;
+pub mod session;
 pub mod synth;
 pub mod units;
 
 pub use controls::*;
 pub use music::*;
 pub use piece::*;
+pub use session::*;
 pub use synth::*;
 pub use units::*;
 

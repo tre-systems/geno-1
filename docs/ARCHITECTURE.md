@@ -8,7 +8,7 @@ most of it, and the audio/visual pipelines. For controls and the build/run/deplo
 
 Geno-1 is a single Rust crate (`app-web`) compiled to WebAssembly. Two loops drive it: an audio-clock
 scheduler ([`scheduler.rs`](../src/scheduler.rs)) advances a deterministic music engine and schedules
-notes ahead through a Web Audio graph, and a `requestAnimationFrame` loop ([`frame.rs`](../src/frame.rs))
+notes ahead through a Web Audio graph, and a `requestAnimationFrame` loop ([`frame/mod.rs`](../src/frame/mod.rs))
 drains a shared input queue, fires timed visual pulses, modulates global effects from pointer gestures,
 updates per-voice spatial audio, and renders an audio-reactive wave field with WebGPU. A deterministic
 composed-piece model ([`core/piece.rs`](../src/core/piece.rs)) can take over those same controls for
@@ -61,12 +61,13 @@ code, and new code should fit one of them rather than inventing a parallel mecha
   [`quantize_uvx_to_hz`](../src/core/music.rs), [`harmony_color`](../src/core/music.rs) (root +
   scale → scene colour), [`scale_name`](../src/core/music.rs),
   [`control_uv` / `control_world_position` / `voice_world_spread`](../src/core/controls.rs),
+  [`SessionSnapshot`](../src/core/session.rs) (URL hash preset serialisation/restoration),
   [`ray_sphere` / `nearest_index_by_uvx`](../src/input.rs), [`screen_to_world_ray`](../src/camera.rs),
   [`root_midi_for_key` / `mode_scale_for_digit`](../src/events/keymap.rs), and
-  [`command_for_key`](../src/events/command.rs) are pure and host-tested. The 62 host tests include
+  [`command_for_key`](../src/events/command.rs) are pure and host-tested. The 64 host tests include
   a golden snapshot of the engine's seeded note sequence, cent-level tuning accuracy across all 13
-  scales, click quantisation, harmonic drift, 3D control and portrait layout checks, and `naga`
-  validation of all three WGSL shaders.
+  scales, URL hash preset roundtrip and bounds checks, click quantisation, harmonic drift, 3D
+  control and portrait layout checks, and `naga` validation of all three WGSL shaders.
 
 ### Input
 
@@ -79,7 +80,7 @@ code, and new code should fit one of them rather than inventing a parallel mecha
 - **One input command queue (plus low-latency note trigger).** Discrete intents — keyboard actions,
   in-scene control clicks, tempo dial updates, voice mute/solo/reseed, control pulses, and ripples —
   are pushed as [`InputCommand`](../src/events/command.rs) values onto a shared `VecDeque` and drained
-  in [`FrameContext::apply_input_commands`](../src/frame.rs). Empty-space click-to-play notes bypass
+  in [`FrameContext::apply_input_commands`](../src/frame/commands.rs). Empty-space click-to-play notes bypass
   the queue and schedule directly on `AudioContext::current_time()` with `AdsrEnvelope::CLICK` inside
   [`pointer.rs`](../src/events/pointer.rs) (also resuming `AudioContext` on `pointerdown`), cutting
   gesture latency while keeping ripples and UI updates frame-ordered.
@@ -117,17 +118,21 @@ code, and new code should fit one of them rather than inventing a parallel mecha
   (`start_arrangement`, `generate_piece`, `fps`, `is_ready`) form the headless production control
   surface used by `scripts/produce.mjs`; JS still holds no application state.
 - **Aggregate / parameter-object structs.** Per-frame state and resources are bundled into one
-  [`FrameContext`](../src/frame.rs); likewise [`FxBuses` / `VoiceRouting`](../src/audio.rs) and
+  [`FrameContext`](../src/frame/mod.rs); likewise [`FxBuses`](../src/audio/buses.rs) /
+  [`VoiceRouting`](../src/audio/voices.rs) and
   [`InputWiring`](../src/events/pointer.rs). One struct in, one `frame()` method out.
 - **Closure-and-`forget` event wiring.** Every listener follows `Closure::wrap(Box::new(move |ev| …))`
   → `add_event_listener_with_callback` → `closure.forget()` for a `'static` lifetime; the RAF loop is a
-  self-rescheduling `Rc<RefCell<Option<Closure>>>` ([`start_loop`](../src/frame.rs)).
+  self-rescheduling `Rc<RefCell<Option<Closure>>>` ([`start_loop`](../src/frame/mod.rs)).
 - **Optional subsystems degrade gracefully.** `gpu: Option<GpuState>` and `analyser: Option<AnalyserNode>`
-  let the app run (and the headless test pass) without WebGPU or an analyser; [`init_gpu`](../src/frame.rs)
+  let the app run (and the headless test pass) without WebGPU or an analyser; [`init_gpu`](../src/frame/mod.rs)
   returns `None` and marks the page `no-webgpu` instead of panicking; the stylesheet then shows a
   notice in the help panel and a note on the empty stage.
 - **Once-guard and module singletons.** A `static STARTED: AtomicBool` guards one-time init; a
-  `thread_local! MASTER_UNMUTED_GAIN` in [`audio.rs`](../src/audio.rs) remembers the pre-mute gain.
+  `thread_local! MASTER_UNMUTED_GAIN` in [`audio/mod.rs`](../src/audio/mod.rs) remembers the pre-mute gain.
+- **Shareable URL hash presets.** [`SessionSnapshot`](../src/core/session.rs) parses `#root=...&scale=...&bpm=...`
+  on startup in [`wasm_app.rs`](../src/wasm_app.rs) and syncs live parameter changes back via
+  `history.replaceState` inside [`commands.rs`](../src/frame/commands.rs) (disabled during composed-piece mode).
 
 ### Audio graph (`src/audio/`)
 
@@ -214,9 +219,10 @@ Deliberate choices, so they are not mistaken for missing patterns:
 - **Continuous manipulation stays frame-coupled.** Voice drag (`pointermove` → `set_voice_position`)
   and the pointer swirl are continuous, per-frame manipulations rather than discrete intents, so they
   update state directly instead of going through the command queue.
-- **Click-to-note mapping is computed in the handler.** The pointer handler converts a tap into a
-  pitch/velocity/duration and the nearest voice, then enqueues a `PlayNote` command — the *mapping*
-  (which reads voice positions) is local; the *effect* still flows through the queue.
+- **Direct click-to-note scheduling.** The pointer handler quantises empty-space taps to the active
+  scale, root, and detune and schedules the one-shot note directly on `AudioContext::current_time()`
+  with `AdsrEnvelope::CLICK` to avoid a 1-frame audio delay, while still pushing the visual click
+  ripple through `InputCommand`.
 
 ## Future Directions
 
@@ -231,7 +237,7 @@ Patterns worth extending (see [`TODO.md`](TODO.md) for the full backlog):
 
 | Module | Path | Role | Host-testable |
 | --- | --- | --- | --- |
-| **core** | [`src/core/`](../src/core/) | Generative engine, scales, synth/grid/memory types (`synth.rs`), 3D control geometry (`controls.rs`), and domain units (`units.rs`). | ✅ |
+| **core** | [`src/core/`](../src/core/) | Generative engine, scales, synth/grid/memory types (`synth.rs`), 3D control geometry (`controls.rs`), URL hash presets (`session.rs`), and domain units (`units.rs`). | ✅ |
 | **piece** | [`src/core/piece.rs`](../src/core/piece.rs) | Drift Lattice arrangement, scripted macro controls, and continuous audio targets. | ✅ |
 | **input** | [`src/input.rs`](../src/input.rs) | Pure picking math (`ray_sphere`, nearest-by-UV) + pointer/drag state. | ✅ |
 | **events** | [`src/events/`](../src/events/) | `keymap` + `command` (pure, tested), `keyboard`, and `pointer` (3D control picking + direct low-latency click-to-play). | partial |

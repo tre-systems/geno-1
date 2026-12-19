@@ -2,7 +2,7 @@
 import { createServer } from "node:http";
 import { createWriteStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import puppeteer from "puppeteer";
+import { chromium } from "playwright";
 import { take, takeNumber, hasFlag, passArg, run } from "./cli.mjs";
 import { ensureChrome, ensureExecutable, findChrome } from "./preflight.mjs";
 
@@ -215,10 +215,9 @@ async function main() {
   const { server, port: chunkPort, done, audioDone } = await startChunkServer(chunkDir, produce ? audioPath : null);
   let browser;
   try {
-    browser = await puppeteer.launch({
+    browser = await chromium.launch({
       executablePath: chromePath,
       headless,
-      protocolTimeout: Math.max(120_000, Math.ceil((captureDuration + durationSec) * 1000) + 120_000),
       args: [
         "--autoplay-policy=no-user-gesture-required",
         "--enable-unsafe-webgpu",
@@ -229,22 +228,27 @@ async function main() {
         "--hide-scrollbars",
         `--window-size=${width},${height}`,
       ],
-      defaultViewport: { width, height, deviceScaleFactor: 1 },
     });
-    const page = await browser.newPage();
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
     page.setDefaultTimeout(Math.max(60_000, Math.ceil(captureDuration * 1000) + 60_000));
     page.on("console", (msg) => console.log(`[browser:${msg.type()}] ${msg.text()}`));
     page.on("pageerror", (error) => console.error("[browser:exception]", error));
     const url = composeSeed != null ? `${baseUrl}?compose=${composeSeed}&dur=${durationSec}` : baseUrl;
-    await page.goto(url, { waitUntil: "networkidle2", timeout: 60_000 });
+    await page.goto(url, { waitUntil: "networkidle", timeout: 60_000 });
     await page.waitForSelector("#app-canvas", { timeout: 30_000 });
-    await page.waitForFunction(() => window.geno?.isReady?.() || document.getElementById("no-webgpu")?.style.display === "block", {
-      timeout: 45_000,
-    });
+    await page.waitForFunction(
+      () => window.geno?.isReady?.() || document.documentElement.classList.contains("no-webgpu"),
+      null,
+      { timeout: 45_000 },
+    );
     const ready = await page.evaluate(() => ({
       ok: !!window.geno?.isReady?.(),
       canvas: !!document.getElementById("app-canvas"),
-      noWebgpu: getComputedStyle(document.getElementById("no-webgpu")).display !== "none",
+      noWebgpu: document.documentElement.classList.contains("no-webgpu"),
     }));
     console.log("ready:", JSON.stringify(ready));
     if (!ready.ok) throw new Error(`Page did not become ready: ${JSON.stringify(ready)}`);

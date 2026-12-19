@@ -25,7 +25,9 @@ These proposals need a selected piece or performance before implementation.
   remaining tuning groups; until something varies it at runtime, it is indirection ahead of need.
 - Generalise beyond three hardcoded voices — the count is baked into the WGSL uniform (`[VoicePacked; 3]`)
   and the pulse arrays (`[f32; 3]`). Needs a dynamic uniform array + `Vec`-based pulses.
-- Capture/restore engine + RNG state for deterministic session replay.
+- Capture/restore full mid-stream RNG state for exact deterministic session replay (shareable URL hash
+  presets already restore root, scale, tempo, detune, FM, rhythm grid, pattern memory, drift, filter tone,
+  and initial seed).
 - Extract initialisation and WebGPU pipeline builders into focused submodules.
 - Add rustdoc with examples for the public API surface.
 
@@ -44,12 +46,5 @@ These proposals need a selected piece or performance before implementation.
 ## Testing & docs
 
 - Add `criterion` benchmarks for the pure engine to inform synthesis / scheduling decisions.
-- Migrate the browser smoke test from Puppeteer to Playwright (consistency with the other projects;
-  enables visual / snapshot tests).
 - Cross-browser WebGPU checks (Chrome / Edge, and Firefox once supported). The app is WebGPU-only by
   design (no WebGL fallback).
-
-## Maintenance
-
-- Upgrade `wgpu` (24 → 29, ~5 majors behind), `rand` (0.8 → 0.9), and `glam`. The `wgpu` jump is mostly
-  mechanical given the app only uses uniform buffers, but spans several breaking releases.

@@ -23,6 +23,15 @@ production. It is the foundational Geno instrument; its sibling
 - Live: [https://geno-1.tre.systems/](https://geno-1.tre.systems/)
 - [Buy me a coffee](https://ko-fi.com/N4N31DPNUS)
 
+## Moods & Shareable Presets
+
+Every live tweak syncs cleanly to the URL hash (`#root=...&scale=...&bpm=...&fm=...&grid=...&mem=...&drift=...`), so any mood can be bookmarked or shared as a link — no backend required:
+
+- **[Drift Glass](https://geno-1.tre.systems/#root=D&scale=just&bpm=68&fm=glass&grid=8t&mem=evolve&drift=1&tone=1.15)** — slow just-tuned triplets, evolving glass FM overtones, gradual harmonic drift
+- **[Midnight Bells](https://geno-1.tre.systems/#root=A&scale=dorian&bpm=78&fm=bell&grid=8d&mem=loop&tone=0.80)** — dark Dorian dotted-eighth pulse with looping warm bell harmonics
+- **[Microtonal Pulse](https://geno-1.tre.systems/#root=F&scale=31tet&bpm=112&fm=deep&grid=16&mem=evolve&detune=-15)** — brisk 31-TET 16th-note lattice with deep harmonic partials
+- **[Lydian Horizon](https://geno-1.tre.systems/#root=C&scale=lydian&bpm=92&grid=8&mem=free&drift=1&tone=1.30)** — bright open Lydian fifths drifting across neighbouring keys
+
 ## Highlights
 
 - Three-voice generative engine (sine / triangle) on configurable rhythm grids (1/8, 1/16, 1/8T,
@@ -48,15 +57,16 @@ production. It is the foundational Geno instrument; its sibling
   lighting, a pointer-driven swirl with inertial physics, and a 4-slot multi-ripple ring buffer — with
   a palette that follows the current key and mode.
 - HDR post-processing: bright-pass bloom, separable blur, ACES tonemap, vignette, and film grain.
-- Host-tested core (62 tests including cent-level tuning accuracy and WGSL `naga` validation) plus a
-  headless browser suite with SwiftShader WebGPU, `_headers`/`worker.js` policy checks, and
-  deterministic offline-audio verification; `clippy -D warnings` clean.
+- Host-tested core (64 tests including cent-level tuning accuracy, URL preset roundtrips, and WGSL
+  `naga` validation) plus a headless Playwright suite with SwiftShader WebGPU, `_headers`/`worker.js`
+  policy checks, URL preset restoration, and deterministic offline-audio verification; host and
+  `wasm32` `clippy -D warnings` clean.
 
 ## Stack
 
 - Rust 2021, single `app-web` crate
 - WebAssembly (`wasm-pack`)
-- WebGPU (`wgpu`, WGSL shaders) — required, no WebGL fallback
+- WebGPU (`wgpu` 29, WGSL shaders) — required, no WebGL fallback
 - WebAudio (procedural synthesis + FX graph)
 - Cloudflare Workers static hosting (`wrangler`)
 
@@ -130,11 +140,11 @@ Additional scripts:
 `npm run check` runs the full gate (also enforced by the git hooks below):
 
 - `cargo fmt --check`
-- `cargo clippy -- -D warnings`
+- `cargo clippy --workspace --all-targets -- -D warnings` and `cargo clippy --target wasm32-unknown-unknown --lib -- -D warnings`
 - `cargo test`
 - Graphviz diagram render check (`check:diagrams`)
-- production wasm build
-- headless browser integration test (`web-test.js`, Puppeteer)
+- production wasm build (`wasm-pack` + `scripts/assemble-dist.mjs` + `scripts/verify-build.mjs`)
+- headless browser integration test (`web-test.js`, Playwright)
 
 For quick local iteration, `npm run check:rust` runs the Rust checks only.
 
@@ -171,8 +181,9 @@ when `CLOUDFLARE_DEPLOY_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are configured.
 
 ## Project Structure
 
-- `src/core/music.rs`, `src/core/synth.rs`, `src/core/controls.rs` — generative music engine,
-  ADSR/FM/filter/grid/pattern-memory types, and shared 3D control geometry
+- `src/core/music.rs`, `src/core/synth.rs`, `src/core/controls.rs`, `src/core/session.rs` —
+  generative music engine, ADSR/FM/filter/grid/pattern-memory types, shared 3D control geometry, and
+  shareable URL hash session presets
 - `src/audio/` — modular WebAudio graph (`mod.rs`, `dsp.rs`, `buses.rs`, `voices.rs`, `synth.rs`)
 - `src/scheduler.rs`, `scheduler-worker.js` — Web Worker lookahead scheduler (with `setInterval` fallback)
 - `src/render.rs`, `src/render/` — WebGPU pipeline (waves, controls/spatial overlay, bloom, post, targets)

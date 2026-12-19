@@ -13,7 +13,9 @@ const TYPES = new Map([
   [".json", "application/json; charset=utf-8"],
   [".png", "image/png"],
   [".svg", "image/svg+xml"],
+  [".txt", "text/plain; charset=utf-8"],
   [".wasm", "application/wasm"],
+  [".xml", "application/xml; charset=utf-8"],
 ]);
 
 export async function startStaticServer({ dir = "dist", host = "127.0.0.1", port = 8787, cors = false } = {}) {

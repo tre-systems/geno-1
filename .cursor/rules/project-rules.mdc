@@ -13,17 +13,17 @@ alwaysApply: true
 
 ## Technology preferences
 
-- Prefer WebGPU via `wgpu` v24.0; avoid WebGL2 fallbacks.
+- Prefer WebGPU via `wgpu` (v29); avoid WebGL2 fallbacks.
 - Prefer Node for servers/tooling; avoid Python.
 
 ## Logging
 
-- Ensure logs are sufficient for `web-test.js` (Puppeteer) to verify behavior.
+- Ensure logs are sufficient for `web-test.js` (Playwright) to verify behavior.
 
 ## Testing
 
 - Rust unit tests live alongside code: run `cargo test`.
-- Headless web test: `npm run ci` (builds WASM, serves, runs Puppeteer `web-test.js`).
+- Headless web test: `npm run ci` (builds WASM, serves, runs Playwright `web-test.js`).
 - Full check: `npm run check` runs:
   - `cargo fmt --check` and `cargo clippy -D warnings`
   - `cargo test` (workspace, excluding `app-web`)

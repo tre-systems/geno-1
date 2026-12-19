@@ -438,13 +438,14 @@ impl PatternMemory {
             return slot;
         }
 
-        if mode == MemoryMode::Evolve && rng.gen::<f32>() < 0.18 {
+        if mode == MemoryMode::Evolve && rng.random::<f32>() < 0.18 {
             let mutated = match self.slots[idx] {
-                Some(existing) if rng.gen::<f32>() < 0.55 => {
+                Some(existing) if rng.random::<f32>() < 0.55 => {
                     // Subtle rhythmic/dynamic drift keeps the motif recognizable.
                     let vel =
-                        (existing.velocity + (rng.gen::<f32>() - 0.5) * 0.08).clamp(0.08, 0.34);
-                    let dur = (existing.duration_sec + (rng.gen::<f32>() - 0.5) * 0.25).max(0.20);
+                        (existing.velocity + (rng.random::<f32>() - 0.5) * 0.08).clamp(0.08, 0.34);
+                    let dur =
+                        (existing.duration_sec + (rng.random::<f32>() - 0.5) * 0.25).max(0.20);
                     Some(PatternSlot {
                         degree: existing.degree,
                         velocity: vel,

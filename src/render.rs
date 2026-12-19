@@ -84,9 +84,9 @@ impl<'a> GpuState<'a> {
                 force_fallback_adapter: false,
             })
             .await
-            .ok_or_else(|| {
+            .map_err(|e| {
                 anyhow::anyhow!(
-                    "No WebGPU adapter available. This could be due to:\n\
+                    "No WebGPU adapter available ({e:?}). This could be due to:\n\
                      - WebGPU not supported in this browser\n\
                      - WebGPU disabled in browser settings\n\
                      - Running in headless mode without GPU access\n\
@@ -94,16 +94,15 @@ impl<'a> GpuState<'a> {
                 )
             })?;
         let (device, queue) = adapter
-            .request_device(
-                &wgpu::DeviceDescriptor {
-                    required_features: wgpu::Features::empty(),
-                    // Use default limits on web to avoid passing unknown fields to older WebGPU impls
-                    required_limits: wgpu::Limits::default(),
-                    memory_hints: wgpu::MemoryHints::Performance,
-                    label: None,
-                },
-                None,
-            )
+            .request_device(&wgpu::DeviceDescriptor {
+                required_features: wgpu::Features::empty(),
+                // Use default limits on web to avoid passing unknown fields to older WebGPU impls
+                required_limits: wgpu::Limits::default(),
+                memory_hints: wgpu::MemoryHints::Performance,
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                trace: wgpu::Trace::Off,
+                label: None,
+            })
             .await
             .map_err(|e| {
                 anyhow::anyhow!(
@@ -185,7 +184,7 @@ impl<'a> GpuState<'a> {
             address_mode_w: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
         let post = post::create_post_resources(&device, &post_shader, bloom_format, format);
@@ -371,7 +370,7 @@ impl<'a> GpuState<'a> {
         pulse_energy: &[f32],
         voice_pitch: &[f32],
         controls_frame: &ControlsFrame,
-    ) -> Result<(), wgpu::SurfaceError> {
+    ) -> anyhow::Result<()> {
         self.resize_if_needed(self.width, self.height);
         self.time_accum += dt_sec.max(0.0);
         // Ease the scene colour toward the current harmony (shortest arc around the hue wheel).
@@ -383,7 +382,17 @@ impl<'a> GpuState<'a> {
         }
         self.harmony[0] = (self.harmony[0] + dh * HARMONY_SMOOTH_ALPHA).rem_euclid(1.0);
         self.harmony[1] += (self.harmony_target[1] - self.harmony[1]) * HARMONY_SMOOTH_ALPHA;
-        let frame = self.surface.get_current_texture()?;
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(&self.device, &self.config);
+                return Ok(());
+            }
+            wgpu::CurrentSurfaceTexture::Timeout
+            | wgpu::CurrentSurfaceTexture::Occluded
+            | wgpu::CurrentSurfaceTexture::Validation => return Ok(()),
+        };
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -397,6 +406,7 @@ impl<'a> GpuState<'a> {
                 label: Some("scene_pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &self.targets.hdr_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(self.clear_color),
@@ -406,6 +416,7 @@ impl<'a> GpuState<'a> {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
             let aspect = self.width.max(1) as f32 / self.height.max(1) as f32;
             let spread = crate::core::voice_world_spread(aspect);

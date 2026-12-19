@@ -1,11 +1,12 @@
 use super::FrameContext;
 use crate::audio;
 use crate::core::{
-    cycle_scale, Bpm, VoiceIndex, C_MAJOR_PENTATONIC, DRIFT_DORIAN_JUST, DRIFT_JUST_PENTATONIC,
-    TEMPO_MAX_BPM, TEMPO_MIN_BPM,
+    cycle_scale, Bpm, SessionSnapshot, VoiceIndex, C_MAJOR_PENTATONIC, DRIFT_DORIAN_JUST,
+    DRIFT_JUST_PENTATONIC, TEMPO_MAX_BPM, TEMPO_MIN_BPM,
 };
 use crate::events::InputCommand;
 use crate::overlay;
+use wasm_bindgen::JsValue;
 use web_sys as web;
 
 impl<'a> FrameContext<'a> {
@@ -105,6 +106,7 @@ impl<'a> FrameContext<'a> {
                 InputCommand::FilterBrightnessDelta(d) => {
                     let b = self.engine.borrow_mut().adjust_filter_brightness(d);
                     log::info!("[keys] filter_brightness={:.2}", b);
+                    params_changed = true;
                 }
                 InputCommand::VolumeDelta(d) => {
                     let v = self.audio.master_gain.gain().value();
@@ -184,8 +186,8 @@ impl<'a> FrameContext<'a> {
     }
 
     fn refresh_hint(&self) {
-        if let Some(doc) = web::window().and_then(|w| w.document()) {
-            let (detune, bpm, name, grid, fm, mem, drift) = {
+        if let Some(window) = web::window() {
+            let (detune, bpm, name, grid, fm, mem, drift, hash) = {
                 let eng = self.engine.borrow();
                 (
                     eng.params.detune.0,
@@ -195,10 +197,18 @@ impl<'a> FrameContext<'a> {
                     eng.fm_preset.label(),
                     eng.memory_mode.label(),
                     eng.harmonic_drift.enabled,
+                    SessionSnapshot::from_engine(&eng).to_hash(),
                 )
             };
-            overlay::update_hint(&doc, detune, bpm, name, grid, fm, mem, drift);
-            overlay::show_hint(&doc);
+            if let Some(doc) = window.document() {
+                overlay::update_hint(&doc, detune, bpm, name, grid, fm, mem, drift);
+                overlay::show_hint(&doc);
+            }
+            if self.composition.moment.is_none() {
+                if let Ok(history) = window.history() {
+                    _ = history.replace_state_with_url(&JsValue::NULL, "", Some(&hash));
+                }
+            }
         }
     }
 }

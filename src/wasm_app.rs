@@ -1,6 +1,6 @@
 use crate::core::{
     default_voice_configs, Bpm, Cents, EngineParams, MidiNote, MusicEngine, PieceArrangement,
-    TET31_PENTATONIC,
+    SessionSnapshot, TET31_PENTATONIC,
 };
 use crate::mastering;
 use crate::{audio, constants, dom, events, frame, input, overlay, render, scheduler};
@@ -69,7 +69,7 @@ async fn build_audio_and_engine() -> anyhow::Result<InitParts> {
     listener.set_position(0.0, 0.0, 1.5);
 
     let voice_configs = default_voice_configs();
-    let engine = Rc::new(RefCell::new(MusicEngine::new(
+    let mut engine_raw = MusicEngine::new(
         voice_configs,
         EngineParams {
             bpm: Bpm(86.0),
@@ -78,7 +78,32 @@ async fn build_audio_and_engine() -> anyhow::Result<InitParts> {
             detune: Cents(0.0),
         },
         42,
-    )));
+    );
+    if let Some(hash) = web::window().and_then(|w| w.location().hash().ok()) {
+        let base = SessionSnapshot::from_engine(&engine_raw);
+        let (snap, matched) = SessionSnapshot::parse_hash(&hash, base);
+        if matched {
+            snap.apply_to_engine(&mut engine_raw);
+            log::info!(
+                "[session] restored preset from URL hash: {}",
+                snap.to_hash()
+            );
+            if let Some(doc) = dom::window_document() {
+                overlay::update_hint(
+                    &doc,
+                    engine_raw.params.detune.0,
+                    engine_raw.params.bpm.0,
+                    overlay::scale_name(engine_raw.params.scale),
+                    engine_raw.grid.label(),
+                    engine_raw.fm_preset.label(),
+                    engine_raw.memory_mode.label(),
+                    engine_raw.harmonic_drift.enabled,
+                );
+                overlay::show_hint(&doc);
+            }
+        }
+    }
+    let engine = Rc::new(RefCell::new(engine_raw));
     {
         let e = engine.borrow();
         log::info!(

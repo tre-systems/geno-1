@@ -374,7 +374,7 @@ fn engine_step_sequence_is_a_stable_snapshot() {
         "engine note generation changed; len={} seq={seq:?}",
         seq.len()
     );
-    assert_eq!(seq.len(), 80, "engine event count changed: {}", seq.len());
+    assert_eq!(seq.len(), 81, "engine event count changed: {}", seq.len());
 }
 
 #[test]

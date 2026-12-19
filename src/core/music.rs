@@ -325,7 +325,7 @@ impl MusicEngine {
     /// Reseed the per-voice RNG. If `seed` is None, a new random seed is chosen.
     pub fn reseed_voice(&mut self, voice: VoiceIndex, seed: Option<u64>) {
         if let Some(r) = self.rngs.get_mut(voice.0) {
-            let new_seed = seed.unwrap_or_else(|| r.gen());
+            let new_seed = seed.unwrap_or_else(|| r.random());
             *r = StdRng::seed_from_u64(new_seed);
         }
         if let Some(mem) = self.pattern_memories.get_mut(voice.0) {
@@ -357,8 +357,8 @@ impl MusicEngine {
     /// Randomly choose a new root note and diatonic mode using the engine's
     /// seeded auxiliary RNG (deterministic for a given seed, host-testable).
     pub fn randomize_root_and_mode(&mut self) {
-        let ri = self.aux_rng.gen_range(0..ROOTS_MUSICAL_ORDER.len());
-        let mi = self.aux_rng.gen_range(0..MODES_ORDER.len());
+        let ri = self.aux_rng.random_range(0..ROOTS_MUSICAL_ORDER.len());
+        let mi = self.aux_rng.random_range(0..MODES_ORDER.len());
         self.params.root = ROOTS_MUSICAL_ORDER[ri];
         self.params.scale = MODES_ORDER[mi];
     }
@@ -416,10 +416,10 @@ impl MusicEngine {
             let scale = self.params.scale;
             let rng = &mut self.rngs[i];
             let slot = self.pattern_memories[i].next_slot(self.memory_mode, rng, |rng| {
-                if rng.gen::<f32>() < prob {
+                if rng.random::<f32>() < prob {
                     let degree = choose_harmonic_degree(scale, rng);
-                    let velocity = 0.10 + rng.gen::<f32>() * 0.20;
-                    let duration_sec = base_dur + rng.gen::<f32>() * 0.42;
+                    let velocity = 0.10 + rng.random::<f32>() * 0.20;
+                    let duration_sec = base_dur + rng.random::<f32>() * 0.42;
                     Some(PatternSlot {
                         degree,
                         velocity,
@@ -445,7 +445,7 @@ impl MusicEngine {
     /// diatonic mode using the deterministic auxiliary RNG.
     fn apply_related_modulation(&mut self) {
         let diatonic_idx = MODES_ORDER.iter().position(|&m| m == self.params.scale);
-        let shift_mode = diatonic_idx.is_some() && self.aux_rng.gen::<f32>() < 0.40;
+        let shift_mode = diatonic_idx.is_some() && self.aux_rng.random::<f32>() < 0.40;
         if shift_mode {
             if let Some(idx) = diatonic_idx {
                 // Brightness-ordered diatonic chain (Lydian -> Ionian -> Mixolydian ->
@@ -456,7 +456,7 @@ impl MusicEngine {
                     1
                 } else if pos == BRIGHTNESS_CHAIN.len() - 1 {
                     pos - 1
-                } else if self.aux_rng.gen::<bool>() {
+                } else if self.aux_rng.random::<bool>() {
                     pos + 1
                 } else {
                     pos - 1
@@ -466,7 +466,7 @@ impl MusicEngine {
         } else {
             // Move a fifth up (+7) or down (+5 mod 12), keeping root in [48..=71].
             let pc = (self.params.root.0.round() as i32).rem_euclid(12);
-            let step = if self.aux_rng.gen::<bool>() { 7 } else { 5 };
+            let step = if self.aux_rng.random::<bool>() { 7 } else { 5 };
             let next_pc = (pc + step).rem_euclid(12);
             let base_oct = if self.params.root.0 < 60.0 {
                 48.0
@@ -483,7 +483,7 @@ fn choose_harmonic_degree<R: Rng + ?Sized>(scale: &'static [f32], rng: &mut R) -
     if scale.is_empty() {
         return 0.0;
     }
-    let r = rng.gen::<f32>();
+    let r = rng.random::<f32>();
     if r < 0.34 {
         0.0
     } else if r < 0.58 {

@@ -34,7 +34,7 @@ Use the smallest reliable gate during development, then run the full gate before
 
 - Fast path (small/local change): `npm run check:rust` — Rust fmt, clippy `-D warnings`, and tests.
 - Full path (behaviour/audio/render/input/deploy changes): `npm run check` — adds the Graphviz
-  diagram render check, the production `wasm-pack` build, and the headless Puppeteer test (`web-test.js`).
+  diagram render check, the production `wasm-pack` build, and the headless Playwright test (`web-test.js`).
 
 The web test tolerates a headless environment without WebGPU by skipping engine-coupled
 assertions, so it stays green in CI.

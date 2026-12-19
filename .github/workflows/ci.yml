@@ -3,25 +3,43 @@ name: CI
 on:
   push:
   pull_request:
-
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - name: Install wasm-pack
+        run: |
+          VERSION=0.15.1
+          ARCHIVE="wasm-pack-v${VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-pack/releases/download/v${VERSION}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
+          echo "410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2  /tmp/${ARCHIVE}" | sha256sum -c -
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xzf "/tmp/${ARCHIVE}" --strip-components=1 -C "$HOME/.cargo/bin" "wasm-pack-v${VERSION}-x86_64-unknown-linux-musl/wasm-pack"
+          rm -f "/tmp/${ARCHIVE}"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/wasm-pack" --version
 
       - name: Cache cargo
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
@@ -32,28 +50,28 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: Cache npm
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node-
 
-      - name: Install system deps (Chromium + ALSA + Graphviz)
+      - name: Install system deps (Graphviz + Vulkan loader)
         run: |
           sudo apt-get update
-          # Chromium deps for Puppeteer, plus Graphviz for the diagram render check
-          sudo apt-get install -y libgtk-3-0 libgbm1 graphviz
-      - name: Install wasm-pack
-        run: curl -sSfL https://rustwasm.github.io/wasm-pack/installer/init.sh | sh
+          sudo apt-get install -y graphviz libvulkan1
 
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
       - name: Run full project check
         run: npm run check
         env:
-          PUPPETEER_PRODUCT: chrome
+          WRANGLER_SEND_METRICS: 'false'
 
       - name: Deploy to Cloudflare (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
