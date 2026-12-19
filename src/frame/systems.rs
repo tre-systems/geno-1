@@ -97,9 +97,9 @@ impl<'a> FrameContext<'a> {
                 (target - self.visual.control_hover_anim[i]) * alpha;
             self.visual.control_pulse[i] *= pulse_decay;
         }
-        for i in 0..3 {
+        for (i, anim) in self.visual.voice_hover_anim.iter_mut().enumerate() {
             let target = if hover_voice == Some(i) { 1.0 } else { 0.0 };
-            self.visual.voice_hover_anim[i] += (target - self.visual.voice_hover_anim[i]) * alpha;
+            *anim += (target - *anim) * alpha;
         }
 
         if let Some(doc) = web::window().and_then(|w| w.document()) {
