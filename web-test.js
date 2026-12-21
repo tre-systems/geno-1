@@ -218,6 +218,9 @@ async function verifyHeadersPolicy() {
       page.evaluate(() => {
         const el = document.getElementById("start-overlay");
         if (!el) return "missing";
+        if (el instanceof HTMLDialogElement) {
+          return el.open ? "visible" : "hidden";
+        }
         const style = el.getAttribute("style") || "";
         return /display:\s*none/.test(style) || el.classList.contains("hidden")
           ? "hidden"
@@ -252,11 +255,16 @@ async function verifyHeadersPolicy() {
       console.log("[pointer] voice drag & quantised click-to-play passed");
     }
 
-    // Press H to show overlay again
+    // Press H to show overlay again, then H once more to close back to the canvas
     await page.keyboard.press("KeyH");
     await waitFrames(page, 2);
     if ((await isOverlayHidden()) !== "visible") {
       throw new Error("start overlay did not show after H");
+    }
+    await page.keyboard.press("KeyH");
+    await waitFrames(page, 2);
+    if ((await isOverlayHidden()) !== "hidden") {
+      throw new Error("start overlay did not hide after second H");
     }
 
     const waitForLog = async (predicate, description, timeoutMs = 4000) => {
@@ -480,7 +488,64 @@ async function verifyHeadersPolicy() {
       await ctx.close();
     }
 
-    // On a phone the help panel starts at its title, not partway down the key list.
+    // Desktop viewports fit the full help dialog (header, body, and bottom action bar)
+    // without clipping or overflow, and light-dismiss closes it cleanly.
+    for (const vp of [
+      { width: 1280, height: 800 },
+      { width: 1280, height: 720 },
+    ]) {
+      const { ctx, p } = await fresh({ contextOptions: { viewport: vp } });
+      const fit = await p.evaluate(() => {
+        const dialog = document.getElementById("start-overlay");
+        const body = dialog?.querySelector(".overlay-body");
+        const rect = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
+        };
+        return {
+          vw: window.innerWidth,
+          vh: window.innerHeight,
+          docScrollW: document.documentElement.scrollWidth,
+          open: dialog instanceof HTMLDialogElement && dialog.open,
+          bodyOverflowY: body ? body.scrollHeight - body.clientHeight : 0,
+          dialog: rect("#start-overlay"),
+          title: rect("#start-title"),
+          close: rect("#overlay-close"),
+          kofi: rect(".kofi-link"),
+          ok: rect("#overlay-ok"),
+        };
+      });
+      const inView = (r) =>
+        r && r.height > 0 && r.top >= 0 && r.bottom <= fit.vh && r.left >= 0 && r.right <= fit.vw;
+      if (
+        !fit.open ||
+        fit.docScrollW > fit.vw ||
+        fit.bodyOverflowY > 1 ||
+        !inView(fit.dialog) ||
+        !inView(fit.title) ||
+        !inView(fit.close) ||
+        !inView(fit.kofi) ||
+        !inView(fit.ok)
+      ) {
+        throw new Error(
+          `Desktop ${vp.width}x${vp.height} help dialog fit failed: ${JSON.stringify(fit)}`
+        );
+      }
+      // Click backdrop outside the dialog to verify light-dismiss.
+      await p.mouse.click(10, 10);
+      await waitFrames(p, 2);
+      const openAfterBackdrop = await p.$eval("#start-overlay", (el) => el.open);
+      if (openAfterBackdrop) {
+        throw new Error(`Desktop ${vp.width}x${vp.height} backdrop click did not dismiss dialog`);
+      }
+      await ctx.close();
+    }
+    console.log("[layout] desktop 1280x800 & 1280x720 help dialog fit and light-dismiss verified");
+
+    // On a phone the help dialog fits inside the viewport with pinned header & footer,
+    // comfortable touch targets, and zero horizontal overflow.
     {
       const { ctx, p } = await fresh({
         contextOptions: {
@@ -489,29 +554,83 @@ async function verifyHeadersPolicy() {
           hasTouch: true,
         },
       });
-      const titleTop = await p.$eval("#start-title", (el) => el.getBoundingClientRect().top);
-      if (titleTop < 0) {
-        throw new Error(`help panel title is off a phone screen (top=${titleTop})`);
+      const mobile = await p.evaluate(() => {
+        const dialog = document.getElementById("start-overlay");
+        const rect = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
+        };
+        return {
+          vw: window.innerWidth,
+          vh: window.innerHeight,
+          docScrollW: document.documentElement.scrollWidth,
+          dialogScrollW: dialog ? dialog.scrollWidth : 0,
+          dialogClientW: dialog ? dialog.clientWidth : 0,
+          dialog: rect("#start-overlay"),
+          title: rect("#start-title"),
+          close: rect("#overlay-close"),
+          kofi: rect(".kofi-link"),
+          ok: rect("#overlay-ok"),
+        };
+      });
+      const inView = (r) =>
+        r && r.height > 0 && r.top >= 0 && r.bottom <= mobile.vh && r.left >= 0 && r.right <= mobile.vw;
+      if (
+        mobile.docScrollW > mobile.vw ||
+        mobile.dialogScrollW > mobile.dialogClientW + 1 ||
+        !inView(mobile.dialog) ||
+        !inView(mobile.title) ||
+        !inView(mobile.close) ||
+        !inView(mobile.kofi) ||
+        !inView(mobile.ok) ||
+        mobile.ok.height < 44 ||
+        mobile.close.height < 44 ||
+        mobile.kofi.height < 44
+      ) {
+        throw new Error(`Mobile 390x844 help dialog fit failed: ${JSON.stringify(mobile)}`);
       }
       await ctx.close();
     }
+    console.log("[layout] mobile 390x844 help dialog fit and touch targets verified");
 
-    // Without WebGPU the first screen says so.
+    // Without WebGPU the first screen says so and keeps header/footer unclipped;
+    // dismissing reveals the stage note.
     {
       const { ctx, p } = await fresh({
+        contextOptions: { viewport: { width: 1280, height: 800 } },
         initScript: () => {
           delete Navigator.prototype.gpu;
         },
       });
-      const notice = await p.$eval("#webgpu-notice", (el) => {
-        const r = el.getBoundingClientRect();
+      const notice = await p.evaluate(() => {
+        const check = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return { shown: false, onScreen: false };
+          const r = el.getBoundingClientRect();
+          return {
+            shown: getComputedStyle(el).display !== "none",
+            onScreen: r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight,
+          };
+        };
         return {
-          shown: getComputedStyle(el).display !== "none",
-          onScreen: r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight,
+          notice: check("#webgpu-notice"),
+          ok: check("#overlay-ok"),
+          kofi: check(".kofi-link"),
         };
       });
-      if (!notice.shown || !notice.onScreen) {
-        throw new Error("no-WebGPU notice is not on the first screen");
+      if (!notice.notice.shown || !notice.notice.onScreen || !notice.ok.onScreen || !notice.kofi.onScreen) {
+        throw new Error(`no-WebGPU notice/footer check failed: ${JSON.stringify(notice)}`);
+      }
+      await p.click("#overlay-ok");
+      await waitFrames(p, 2);
+      const noteShown = await p.$eval(
+        "#webgpu-note",
+        (el) => getComputedStyle(el).display !== "none"
+      );
+      if (!noteShown) {
+        throw new Error("no-WebGPU stage note did not appear after dismissing help dialog");
       }
       await ctx.close();
     }

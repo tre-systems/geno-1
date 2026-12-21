@@ -58,8 +58,8 @@ impl<'a> FrameContext<'a> {
                     *p = !*p;
                     let now_paused = *p;
                     drop(p);
-                    if !now_paused && !self.started {
-                        self.started = true;
+                    if !now_paused && !*self.started.borrow() {
+                        *self.started.borrow_mut() = true;
                     }
                     log::info!("[keys] paused={}", now_paused);
                 }
@@ -133,9 +133,9 @@ impl<'a> FrameContext<'a> {
                 InputCommand::ToggleHelp => {
                     if let Some(doc) = web::window().and_then(|w| w.document()) {
                         overlay::toggle(&doc);
-                        if overlay::is_hidden(&doc) && !self.started {
+                        if overlay::is_hidden(&doc) && !*self.started.borrow() {
                             *self.paused.borrow_mut() = false;
-                            self.started = true;
+                            *self.started.borrow_mut() = true;
                             log::info!("[keys] help closed, playback started");
                         }
                     }

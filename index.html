@@ -24,10 +24,13 @@
         --ink-0: #03050f;
         --ink-1: #0a1025;
         --ink-2: #131f3a;
-        --panel-bg: rgba(8, 13, 28, 0.74);
-        --panel-border: rgba(112, 147, 220, 0.28);
-        --text-main: #e4edff;
-        --text-soft: #a6b7da;
+        --panel-bg: rgba(8, 13, 28, 0.84);
+        --panel-border: rgba(124, 160, 232, 0.28);
+        --panel-divider: rgba(124, 160, 232, 0.16);
+        --surface-soft: rgba(13, 22, 45, 0.56);
+        --text-main: #e6efff;
+        --text-soft: #a6b8dc;
+        --text-muted: #8499c4;
         --accent-hot: #ffcf78;
         --accent-cool: #8ed6ff;
       }
@@ -55,193 +58,275 @@
         touch-action: none;
       }
       #start-overlay {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-        background: rgba(2, 4, 10, 0.36);
-        backdrop-filter: blur(10px) saturate(1.12);
-        z-index: 10;
-        padding: 20px;
-        overflow-y: auto;
+        box-sizing: border-box;
+        width: min(calc(100vw - 32px), 840px);
+        max-width: min(calc(100vw - 32px), 840px);
+        max-height: min(88dvh, 720px);
+        margin: auto;
+        padding: 0;
+        border: 1px solid var(--panel-border);
+        border-radius: 16px;
+        color: var(--text-main);
+        background:
+          radial-gradient(
+            300px 220px at 94% 4%,
+            rgba(120, 174, 255, 0.2),
+            transparent 72%
+          ),
+          radial-gradient(
+            280px 210px at 6% 96%,
+            rgba(246, 172, 84, 0.14),
+            transparent 74%
+          ),
+          linear-gradient(
+            160deg,
+            rgba(7, 12, 30, 0.94),
+            rgba(10, 20, 44, 0.88) 48%,
+            rgba(19, 15, 32, 0.92)
+          ),
+          var(--panel-bg);
+        box-shadow:
+          0 24px 56px rgba(0, 0, 0, 0.54),
+          inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        overflow: hidden;
+        text-align: left;
+        font:
+          13px/1.45 "Avenir Next",
+          "Gill Sans Nova",
+          "Trebuchet MS",
+          sans-serif;
       }
-      #start-overlay::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
+      #start-overlay[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      #start-overlay:modal {
+        overscroll-behavior: contain;
+      }
+      #start-overlay::backdrop {
+        overflow: hidden;
+        overscroll-behavior: contain;
         background:
           radial-gradient(
             40% 60% at 80% 10%,
-            rgba(83, 131, 231, 0.24),
+            rgba(83, 131, 231, 0.22),
             transparent 78%
           ),
           radial-gradient(
             55% 70% at 15% 95%,
-            rgba(246, 172, 84, 0.22),
+            rgba(246, 172, 84, 0.18),
             transparent 80%
           ),
-          repeating-linear-gradient(
-            -18deg,
-            rgba(255, 255, 255, 0.015) 0px,
-            rgba(255, 255, 255, 0.015) 1px,
-            transparent 1px,
-            transparent 13px
-          );
+          rgba(2, 4, 10, 0.42);
+        backdrop-filter: blur(10px) saturate(1.12);
       }
-      #start-content {
-        position: relative;
-        z-index: 1;
+      #start-overlay form {
+        margin: 0;
+      }
+      .overlay-header {
+        flex: 0 0 auto;
         display: flex;
-        flex-direction: column;
         align-items: center;
-        gap: 14px;
-        text-align: center;
-        color: var(--text-main);
-        width: min(92vw, 860px);
-        /* Auto margins centre the panel when it fits and collapse to zero when it
-           is taller than the viewport, so it always scrolls from its title. */
-        margin: auto 0;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px 12px;
+        border-bottom: 1px solid var(--panel-divider);
       }
-      #start-keys {
-        position: relative;
-        color: var(--text-main);
-        font:
-          13px/1.56 "Avenir Next",
-          "Gill Sans Nova",
-          "Trebuchet MS",
-          sans-serif;
-        width: 100%;
-        max-width: 820px;
-        background:
-          linear-gradient(
-            160deg,
-            rgba(7, 12, 30, 0.88),
-            rgba(10, 20, 44, 0.76) 45%,
-            rgba(21, 16, 35, 0.8)
-          ),
-          var(--panel-bg);
-        padding: 18px 20px;
-        border: 1px solid var(--panel-border);
-        border-radius: 14px;
-        box-shadow:
-          0 24px 48px rgba(0, 0, 0, 0.44),
-          inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        text-align: left;
-        overflow: hidden;
-      }
-      #start-keys::after {
-        content: "";
-        position: absolute;
-        inset: -20% -25% auto auto;
-        width: 260px;
-        height: 260px;
-        border-radius: 50%;
-        background: radial-gradient(
-          circle,
-          rgba(120, 174, 255, 0.28),
-          transparent 70%
-        );
-        filter: blur(8px);
-        pointer-events: none;
-      }
-      #start-keys h3 {
-        margin: 0 0 8px 0;
-        font-size: 12px;
-        font-weight: 760;
-        color: #bdd5ff;
-        letter-spacing: 0.07em;
-        text-transform: uppercase;
+      .overlay-heading {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        min-width: 0;
       }
       #start-title {
+        margin: 0;
         font:
-          800 20px/1.2 "Avenir Next",
+          800 20px/1.15 "Avenir Next",
           "Gill Sans Nova",
           "Trebuchet MS",
           sans-serif;
         letter-spacing: 0.02em;
-        color: #eaf2ff;
+        color: #eff5ff;
       }
-      #start-keys .grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px 18px;
-      }
-      #start-keys ul {
-        list-style: none;
-        margin: 6px 0 10px 0;
-        padding: 0;
-        color: var(--text-soft);
-        font-family: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
-        font-size: 12px;
-      }
-      #start-keys li {
-        margin: 4px 0;
-      }
-      #start-keys .intro {
-        margin: 6px 0 2px 0;
-        color: #c9d8f7;
+      .overlay-tagline {
+        margin: 0;
+        color: var(--text-muted);
         font:
-          500 14px/1.45 "Avenir Next",
+          500 13px/1.3 "Avenir Next",
           "Gill Sans Nova",
           "Trebuchet MS",
           sans-serif;
       }
-      #start-keys .intro-note {
-        margin: 0 0 12px 0;
-        color: #9fb3dd;
-        font:
-          12px/1.5 "IBM Plex Mono",
-          "SF Mono",
-          Menlo,
-          Consolas,
-          monospace;
+      .overlay-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 14px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(132, 170, 240, 0.35) transparent;
       }
-      #start-keys .help-list {
+      .gesture-strip {
         display: grid;
-        gap: 6px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 18px;
+        margin: 0;
+        padding: 10px 12px;
+        list-style: none;
+        border: 1px solid rgba(124, 160, 232, 0.2);
+        border-radius: 10px;
+        background: var(--surface-soft);
       }
-      #start-keys .help-row {
+      .gesture-item {
         display: grid;
-        grid-template-columns: auto 1fr;
-        gap: 10px;
+        grid-template-columns: 76px minmax(0, 1fr);
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+        font-size: 12.5px;
+        line-height: 1.38;
+      }
+      .gesture-action {
+        flex: 0 0 auto;
+        color: var(--accent-cool);
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .gesture-desc {
+        color: #cad9f7;
+        min-width: 0;
+      }
+      .help-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+        gap: 16px 24px;
         align-items: start;
+      }
+      .help-col {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+      }
+      .help-section {
+        min-width: 0;
+      }
+      .help-section h2 {
+        margin: 0 0 7px 0;
+        font-size: 11px;
+        font-weight: 760;
+        color: #9ec0ff;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      .help-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 5px;
+      }
+      .help-row {
+        display: grid;
+        grid-template-columns: 84px minmax(0, 1fr);
+        gap: 10px;
+        align-items: baseline;
         margin: 0;
       }
-      #start-keys .help-bindings {
+      .help-list--root .help-row {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 8px;
+      }
+      .help-list--compact .help-row {
+        grid-template-columns: 22px minmax(0, 1fr);
+        gap: 8px;
+      }
+      .help-bindings {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 6px;
+        gap: 4px;
       }
-      #start-keys .help-desc {
-        color: #c5d5f5;
-        font:
-          500 12px/1.45 "Avenir Next",
-          "Gill Sans Nova",
-          "Trebuchet MS",
-          sans-serif;
+      .help-desc {
+        color: #c7d7f6;
+        font-size: 12.5px;
+        line-height: 1.38;
+        min-width: 0;
+      }
+      .help-muted {
+        color: var(--text-muted);
+      }
+      .modes-grid {
+        list-style: none;
+        margin: 6px 0 0 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px 12px;
+      }
+      .mode-item {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr);
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+        font-size: 12.5px;
+        line-height: 1.38;
+        color: #c7d7f6;
       }
       .kbd {
-        display: inline-block;
-        padding: 1px 7px;
-        border-radius: 6px;
-        border: 1px solid rgba(122, 165, 240, 0.42);
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 22px;
+        padding: 1px 5px;
+        border-radius: 5px;
+        border: 1px solid rgba(126, 168, 244, 0.38);
         background: linear-gradient(
           180deg,
-          rgba(20, 33, 62, 0.82),
-          rgba(13, 22, 41, 0.82)
+          rgba(22, 36, 68, 0.88),
+          rgba(13, 22, 42, 0.88)
         );
-        color: #d8e8ff;
+        color: #dcebff;
         font-family: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
-        font-size: 12px;
+        font-size: 11px;
+        line-height: 1.35;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        white-space: nowrap;
+      }
+      .overlay-footer {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 11px 20px;
+        border-top: 1px solid var(--panel-divider);
+        background: rgba(4, 8, 20, 0.48);
+      }
+      .overlay-actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .overlay-hint {
+        color: var(--text-muted);
+        font-size: 12px;
+        line-height: 1.3;
+        white-space: nowrap;
       }
       #overlay-ok,
       #overlay-close {
         appearance: none;
-        border: 1px solid rgba(116, 157, 234, 0.5);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(116, 157, 234, 0.48);
         background: linear-gradient(
           180deg,
           rgba(22, 36, 68, 0.96),
@@ -249,15 +334,14 @@
         );
         color: #e8f0ff;
         font:
-          650 13px "Avenir Next",
+          650 13px/1 "Avenir Next",
           "Gill Sans Nova",
           "Trebuchet MS",
           sans-serif;
-        padding: 8px 14px;
         border-radius: 8px;
         cursor: pointer;
         box-shadow:
-          0 8px 18px rgba(0, 0, 0, 0.34),
+          0 6px 16px rgba(0, 0, 0, 0.32),
           inset 0 1px 0 rgba(255, 255, 255, 0.1);
         transition:
           transform 140ms ease,
@@ -265,27 +349,45 @@
           box-shadow 140ms ease,
           filter 140ms ease;
       }
+      #overlay-close {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        font-size: 16px;
+      }
+      #overlay-ok {
+        min-width: 78px;
+        height: 36px;
+        padding: 0 20px;
+        border-color: rgba(244, 197, 117, 0.58);
+        background: linear-gradient(
+          180deg,
+          rgba(67, 48, 24, 0.96),
+          rgba(35, 24, 12, 0.94)
+        );
+        color: #ffe5b8;
+      }
       #overlay-ok:hover,
       #overlay-close:hover {
-        border-color: rgba(156, 196, 255, 0.74);
+        border-color: rgba(156, 196, 255, 0.78);
         filter: brightness(1.08);
         transform: translateY(-1px);
+      }
+      #overlay-ok:hover {
+        border-color: rgba(255, 214, 138, 0.84);
       }
       #overlay-ok:active,
       #overlay-close:active {
         transform: translateY(1px);
       }
-      #overlay-ok {
-        border-color: rgba(244, 197, 117, 0.55);
-        background: linear-gradient(
-          180deg,
-          rgba(61, 44, 23, 0.95),
-          rgba(31, 22, 11, 0.92)
-        );
-        color: #ffe3b1;
+      #overlay-close:focus-visible,
+      .kofi-link:focus-visible {
+        outline: 2px solid var(--accent-cool);
+        outline-offset: 2px;
       }
-      #overlay-ok:hover {
-        border-color: rgba(255, 214, 138, 0.78);
+      #overlay-ok:focus-visible {
+        outline: 2px solid rgba(255, 207, 120, 0.78);
+        outline-offset: 2px;
       }
       #audio-error {
         border: 1px solid rgba(186, 134, 132, 0.4);
@@ -298,16 +400,16 @@
       #webgpu-note {
         display: none;
         font:
-          500 13px/1.5 "Avenir Next",
+          500 12.5px/1.45 "Avenir Next",
           "Gill Sans Nova",
           "Trebuchet MS",
           sans-serif;
       }
       #webgpu-notice {
-        margin: 10px 0 12px 0;
-        padding: 10px 12px;
+        margin: 0;
+        padding: 9px 12px;
         border: 1px solid rgba(244, 197, 117, 0.42);
-        border-radius: 8px;
+        border-radius: 9px;
         background: rgba(61, 44, 23, 0.42);
         color: #ffe3b1;
       }
@@ -324,48 +426,21 @@
         pointer-events: none;
       }
       .no-webgpu #webgpu-notice,
-      .no-webgpu #start-overlay.hidden ~ #webgpu-note {
+      .no-webgpu #start-overlay:not([open]) ~ #webgpu-note {
         display: block;
-      }
-      #start-overlay.hidden {
-        display: none !important;
-      }
-      @media (max-width: 800px) {
-        #start-overlay {
-          padding: 12px;
-        }
-        #start-keys {
-          /* Keep the padding inside the width so the panel never spills past a
-             narrow screen. */
-          box-sizing: border-box;
-          padding: 14px;
-          border-radius: 12px;
-        }
-        #start-keys .grid {
-          grid-template-columns: 1fr;
-          gap: 6px 0;
-        }
-        #start-keys .help-row {
-          grid-template-columns: 1fr;
-          gap: 4px;
-        }
-        #overlay-ok,
-        #overlay-close {
-          min-width: 44px;
-          min-height: 44px;
-        }
       }
       .kofi-link {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 6px 13px;
+        min-height: 34px;
+        padding: 0 13px;
         border: 1px solid rgba(120, 150, 190, 0.32);
         border-radius: 999px;
-        color: #9bb;
-        background: rgba(10, 14, 24, 0.46);
+        color: #9ec0d8;
+        background: rgba(10, 14, 24, 0.5);
         font:
-          600 13px/1 system-ui,
+          600 12.5px/1 system-ui,
           -apple-system,
           Segoe UI,
           Roboto,
@@ -375,6 +450,7 @@
           Arial,
           sans-serif;
         text-decoration: none;
+        white-space: nowrap;
         transition:
           color 0.18s ease,
           border-color 0.18s ease,
@@ -386,10 +462,62 @@
         color: #eaf2ff;
         border-color: rgba(169, 198, 255, 0.58);
         background: rgba(169, 198, 255, 0.12);
-        outline: none;
       }
       .kofi-link:hover {
         transform: translateY(-1px);
+      }
+      @media (max-width: 780px) {
+        #start-overlay {
+          width: calc(100vw - 24px);
+          max-width: calc(100vw - 24px);
+          max-height: min(88dvh, 760px);
+          border-radius: 14px;
+        }
+        .overlay-header {
+          padding: 12px 14px 10px;
+        }
+        .overlay-body {
+          padding: 12px 14px;
+          gap: 12px;
+        }
+        .gesture-strip {
+          grid-template-columns: 1fr;
+          gap: 6px;
+          padding: 10px 11px;
+        }
+        .help-grid {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+        .help-row {
+          grid-template-columns: 84px minmax(0, 1fr);
+          gap: 8px;
+        }
+        .help-list--root .help-row {
+          grid-template-columns: auto minmax(0, 1fr);
+        }
+        .help-list--compact .help-row {
+          grid-template-columns: 22px minmax(0, 1fr);
+        }
+        .overlay-footer {
+          padding: 10px 14px;
+        }
+        .overlay-hint {
+          display: none;
+        }
+        #overlay-close {
+          width: 44px;
+          height: 44px;
+        }
+        #overlay-ok {
+          min-width: 76px;
+          min-height: 44px;
+          padding: 0 22px;
+        }
+        .kofi-link {
+          min-height: 44px;
+          padding: 0 14px;
+        }
       }
     </style>
     <script type="importmap">
@@ -404,207 +532,247 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   </head>
   <body>
-    <div id="start-overlay">
-      <div id="start-content">
-        <div id="start-keys">
-          <div
-            style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 6px;
-            "
+    <dialog id="start-overlay" closedby="any" aria-labelledby="start-title">
+      <header class="overlay-header">
+        <div class="overlay-heading">
+          <h1 id="start-title">Geno-1</h1>
+          <p class="overlay-tagline">Generative ambient instrument</p>
+        </div>
+        <form method="dialog">
+          <button
+            id="overlay-close"
+            type="submit"
+            value="close"
+            aria-label="Close help"
           >
-            <div id="start-title">Geno-1</div>
-            <div>
-              <button id="overlay-close" aria-label="Close">×</button>
-            </div>
-          </div>
-          <p id="webgpu-notice" role="status">
-            WebGPU isn't available in this browser, so Geno-1 can't draw its
-            visuals. The sound still plays, and the keys and pointer still shape
-            it. For the full instrument, try a current version of Chrome or
-            Edge.
-          </p>
-          <p class="intro">
-            Click or tap anywhere to play a note. Move the pointer, or drag a
-            finger, to shape the sound.
-          </p>
-          <p class="intro-note">
-            Press <span class="kbd">H</span> anytime to toggle this help panel.
-          </p>
-          <div class="grid">
-            <div>
-              <h3>Keys</h3>
+            ×
+          </button>
+        </form>
+      </header>
+      <div class="overlay-body">
+        <p id="webgpu-notice" role="status">
+          WebGPU isn't available in this browser, so Geno-1 can't draw its
+          visuals. The sound still plays, and the keys and pointer still shape
+          it. For the full instrument, try a current version of Chrome or Edge.
+        </p>
+        <ul class="gesture-strip" aria-label="Pointer and touch gestures">
+          <li class="gesture-item">
+            <span class="gesture-action">Click / tap</span>
+            <span class="gesture-desc">Play a quantised note &amp; ripple</span>
+          </li>
+          <li class="gesture-item">
+            <span class="gesture-action">Move / drag</span>
+            <span class="gesture-desc">Swirl the wave &amp; FX field</span>
+          </li>
+          <li class="gesture-item">
+            <span class="gesture-action">Drag voice</span>
+            <span class="gesture-desc">Move voice in 3D space</span>
+          </li>
+          <li class="gesture-item">
+            <span class="gesture-action">Click voice</span>
+            <span class="gesture-desc"
+              >Mute (<kbd class="kbd">Alt</kbd> solo ·
+              <kbd class="kbd">Shift</kbd> reseed)</span
+            >
+          </li>
+        </ul>
+        <div class="help-grid">
+          <div class="help-col">
+            <section class="help-section" aria-label="Playback and tone">
+              <h2>Playback &amp; Tone</h2>
               <ul class="help-list">
                 <li class="help-row">
                   <span class="help-bindings"
-                    ><span class="kbd">A..G</span></span
-                  >
-                  <span class="help-desc">Set root note</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"
-                    ><span class="kbd">1..7</span></span
-                  >
-                  <span class="help-desc">Set diatonic mode</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings">
-                    <span class="kbd">8</span><span class="kbd">9</span
-                    ><span class="kbd">0</span>
-                  </span>
-                  <span class="help-desc">Select 19/24/31-TET pentatonic</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">P</span></span>
-                  <span class="help-desc">Select C Major Pentatonic</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">R</span></span>
-                  <span class="help-desc">Generate a new sequence</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">T</span></span>
-                  <span class="help-desc">Randomize root + mode</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"
-                    ><span class="kbd">Space</span></span
+                    ><kbd class="kbd">Space</kbd></span
                   >
                   <span class="help-desc">Pause or resume playback</span>
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings">
-                    <span class="kbd">,</span><span class="kbd">.</span
-                    ><span class="kbd">Shift</span>
-                  </span>
-                  <span class="help-desc">Detune ±50¢ (Shift for ±10¢)</span>
+                  <span class="help-bindings"
+                    ><kbd class="kbd">←</kbd><kbd class="kbd">→</kbd></span
+                  >
+                  <span class="help-desc">Adjust tempo (BPM)</span>
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">/</span></span>
-                  <span class="help-desc">Reset detune to 0¢</span>
+                  <span class="help-bindings"
+                    ><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd
+                    ><kbd class="kbd">M</kbd></span
+                  >
+                  <span class="help-desc">Master volume · mute (M)</span>
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings">
-                    <span class="kbd">Enter</span><span class="kbd">Esc</span>
-                  </span>
-                  <span class="help-desc">Enter or exit fullscreen</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings">
-                    <span class="kbd">←</span><span class="kbd">→</span
-                    ><span class="kbd">↑</span><span class="kbd">↓</span>
-                  </span>
+                  <span class="help-bindings"
+                    ><kbd class="kbd">R</kbd><kbd class="kbd">T</kbd></span
+                  >
                   <span class="help-desc"
-                    >Tempo (←/→) and master volume (↑/↓)</span
+                    >New sequence (R) · random key (T)</span
                   >
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">M</span></span>
-                  <span class="help-desc">Mute or unmute master output</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings">
-                    <span class="kbd">X</span><span class="kbd">Q</span
-                    ><span class="kbd">L</span><span class="kbd">J</span
-                    ><span class="kbd">K</span>
-                  </span>
+                  <span class="help-bindings"
+                    ><kbd class="kbd">,</kbd><kbd class="kbd">.</kbd
+                    ><kbd class="kbd">/</kbd></span
+                  >
                   <span class="help-desc"
-                    >FM (X), grid (Q), memory (L), just (J), key drift (K)</span
+                    >Detune ±50¢ (Shift ±10¢) · reset (/)</span
                   >
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings">
-                    <span class="kbd">[</span><span class="kbd">]</span>
-                  </span>
+                  <span class="help-bindings"
+                    ><kbd class="kbd">[</kbd><kbd class="kbd">]</kbd></span
+                  >
                   <span class="help-desc">Darken or brighten voice filters</span>
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">H</span></span>
-                  <span class="help-desc">Toggle this help panel</span>
+                  <span class="help-bindings"
+                    ><kbd class="kbd">Enter</kbd><kbd class="kbd">Esc</kbd></span
+                  >
+                  <span class="help-desc">Enter or exit fullscreen</span>
                 </li>
               </ul>
-            </div>
-            <div>
-              <h3>Modes (1..7)</h3>
+            </section>
+            <section class="help-section" aria-label="Synthesis and rhythm">
+              <h2>Synthesis &amp; Rhythm</h2>
               <ul class="help-list">
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">1</span></span>
-                  <span class="help-desc">Ionian (major)</span>
+                  <span class="help-bindings"><kbd class="kbd">X</kbd></span>
+                  <span class="help-desc"
+                    >FM timbre
+                    <span class="help-muted">(Off, Bell, Glass, Deep)</span></span
+                  >
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">2</span></span>
-                  <span class="help-desc">Dorian</span>
+                  <span class="help-bindings"><kbd class="kbd">Q</kbd></span>
+                  <span class="help-desc"
+                    >Rhythm grid
+                    <span class="help-muted">(1/8, 1/16, 1/8T, 1/8.)</span></span
+                  >
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">3</span></span>
-                  <span class="help-desc">Phrygian</span>
+                  <span class="help-bindings"><kbd class="kbd">L</kbd></span>
+                  <span class="help-desc"
+                    >Pattern memory
+                    <span class="help-muted">(Free, Loop, Evolve)</span></span
+                  >
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">4</span></span>
-                  <span class="help-desc">Lydian</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">5</span></span>
-                  <span class="help-desc">Mixolydian</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">6</span></span>
-                  <span class="help-desc">Aeolian (natural minor)</span>
-                </li>
-                <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">7</span></span>
-                  <span class="help-desc">Locrian</span>
+                  <span class="help-bindings"><kbd class="kbd">K</kbd></span>
+                  <span class="help-desc">Toggle gradual harmonic drift</span>
                 </li>
               </ul>
-              <h3 style="margin-top: 10px">Tunings (8,9,0)</h3>
-              <ul class="help-list">
+            </section>
+          </div>
+          <div class="help-col">
+            <section class="help-section" aria-label="Root and diatonic modes">
+              <h2>Root &amp; Modes</h2>
+              <ul class="help-list help-list--root">
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">8</span></span>
+                  <span class="help-bindings"><kbd class="kbd">A..G</kbd></span>
+                  <span class="help-desc">Set root note</span>
+                </li>
+              </ul>
+              <ul class="modes-grid">
+                <li class="mode-item">
+                  <kbd class="kbd">1</kbd><span>Ionian (major)</span>
+                </li>
+                <li class="mode-item">
+                  <kbd class="kbd">2</kbd><span>Dorian</span>
+                </li>
+                <li class="mode-item">
+                  <kbd class="kbd">3</kbd><span>Phrygian</span>
+                </li>
+                <li class="mode-item">
+                  <kbd class="kbd">4</kbd><span>Lydian</span>
+                </li>
+                <li class="mode-item">
+                  <kbd class="kbd">5</kbd><span>Mixolydian</span>
+                </li>
+                <li class="mode-item">
+                  <kbd class="kbd">6</kbd><span>Aeolian (minor)</span>
+                </li>
+                <li class="mode-item">
+                  <kbd class="kbd">7</kbd><span>Locrian</span>
+                </li>
+              </ul>
+            </section>
+            <section class="help-section" aria-label="Pentatonic and tunings">
+              <h2>Tunings</h2>
+              <ul class="help-list help-list--compact">
+                <li class="help-row">
+                  <span class="help-bindings"><kbd class="kbd">8</kbd></span>
                   <span class="help-desc">19-TET pentatonic</span>
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">9</span></span>
+                  <span class="help-bindings"><kbd class="kbd">9</kbd></span>
                   <span class="help-desc">24-TET pentatonic</span>
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">0</span></span>
-                  <span class="help-desc">31-TET pentatonic (default)</span>
+                  <span class="help-bindings"><kbd class="kbd">0</kbd></span>
+                  <span class="help-desc"
+                    >31-TET pentatonic
+                    <span class="help-muted">(default)</span></span
+                  >
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">P</span></span>
-                  <span class="help-desc">C Major Pentatonic</span>
+                  <span class="help-bindings"><kbd class="kbd">P</kbd></span>
+                  <span class="help-desc">C Major pentatonic</span>
                 </li>
                 <li class="help-row">
-                  <span class="help-bindings"><span class="kbd">J</span></span>
+                  <span class="help-bindings"><kbd class="kbd">J</kbd></span>
                   <span class="help-desc">Drift Just Pentatonic / Dorian</span>
                 </li>
               </ul>
-            </div>
-          </div>
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              margin-top: 8px;
-            "
-          >
-            <a
-              class="kofi-link"
-              href="https://ko-fi.com/N4N31DPNUS"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span aria-hidden="true">☕</span>
-              Buy me a coffee
-            </a>
-            <button id="overlay-ok">OK</button>
+            </section>
           </div>
         </div>
       </div>
-    </div>
+      <footer class="overlay-footer">
+        <a
+          class="kofi-link"
+          href="https://ko-fi.com/N4N31DPNUS"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span aria-hidden="true">☕</span>
+          Buy me a coffee
+        </a>
+        <div class="overlay-actions">
+          <span class="overlay-hint"
+            >Press <kbd class="kbd">H</kbd> anytime for help</span
+          >
+          <form method="dialog">
+            <button id="overlay-ok" type="submit" value="start" autofocus>
+              OK
+            </button>
+          </form>
+        </div>
+      </footer>
+    </dialog>
+    <script>
+      (() => {
+        const dialog = document.getElementById("start-overlay");
+        if (!(dialog instanceof HTMLDialogElement)) return;
+        if (!dialog.open) dialog.showModal();
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+          const outside = (e) => {
+            const r = dialog.getBoundingClientRect();
+            return (
+              e.clientX < r.left ||
+              e.clientX > r.right ||
+              e.clientY < r.top ||
+              e.clientY > r.bottom
+            );
+          };
+          let pressedOutside = false;
+          dialog.addEventListener("pointerdown", (e) => {
+            pressedOutside = outside(e);
+          });
+          dialog.addEventListener("pointerup", (e) => {
+            if (pressedOutside && outside(e)) dialog.close();
+          });
+        }
+      })();
+    </script>
     <canvas id="app-canvas" width="1280" height="720"></canvas>
     <div
       id="hint-overlay"

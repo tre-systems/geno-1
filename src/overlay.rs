@@ -1,8 +1,22 @@
 pub use crate::core::scale_name;
+use wasm_bindgen::JsCast;
 use web_sys as web;
+
+fn dialog_element(document: &web::Document) -> Option<web::HtmlDialogElement> {
+    document
+        .get_element_by_id("start-overlay")?
+        .dyn_into::<web::HtmlDialogElement>()
+        .ok()
+}
 
 #[inline]
 fn show(document: &web::Document) {
+    if let Some(dialog) = dialog_element(document) {
+        if !dialog.open() {
+            _ = dialog.show_modal();
+        }
+        return;
+    }
     if let Some(el) = document.get_element_by_id("start-overlay") {
         let cl = el.class_list();
         _ = cl.remove_1("hidden");
@@ -13,6 +27,12 @@ fn show(document: &web::Document) {
 
 #[inline]
 pub fn hide(document: &web::Document) {
+    if let Some(dialog) = dialog_element(document) {
+        if dialog.open() {
+            dialog.close();
+        }
+        return;
+    }
     if let Some(el) = document.get_element_by_id("start-overlay") {
         let cl = el.class_list();
         _ = cl.add_1("hidden");
@@ -23,6 +43,9 @@ pub fn hide(document: &web::Document) {
 
 #[inline]
 pub fn is_hidden(document: &web::Document) -> bool {
+    if let Some(dialog) = dialog_element(document) {
+        return !dialog.open();
+    }
     if let Some(el) = document.get_element_by_id("start-overlay") {
         if el.class_list().contains("hidden") {
             return true;

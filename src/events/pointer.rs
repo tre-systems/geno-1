@@ -187,7 +187,7 @@ fn wire_pointerup(w: &InputWiring) {
 
     let closure = wasm_bindgen::closure::Closure::wrap(Box::new(move |ev: web::PointerEvent| {
         if let Some(target) = ev.target().and_then(|t| t.dyn_into::<web::Element>().ok()) {
-            if matches!(target.id().as_str(), "overlay-close" | "overlay-ok") {
+            if target.closest("#start-overlay").ok().flatten().is_some() {
                 w.mouse_state.borrow_mut().down = false;
                 return;
             }

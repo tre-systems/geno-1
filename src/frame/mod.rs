@@ -25,9 +25,9 @@ pub struct FrameContext<'a> {
     pub visual: VisualState<'a>,
     pub composition: CompositionState,
     pub fps_ema: Rc<RefCell<f32>>,
-    /// Playback has run at least once. Until then, closing the help panel with
-    /// `H` starts it; afterwards a pause is the player's own and is left alone.
-    pub started: bool,
+    /// Playback has run at least once. Until then, closing the help panel
+    /// starts it; afterwards a pause is the player's own and is left alone.
+    pub started: Rc<RefCell<bool>>,
 }
 
 impl<'a> FrameContext<'a> {
@@ -42,7 +42,9 @@ impl<'a> FrameContext<'a> {
         // in the Web Worker audio scheduler; the frame fires timed pulses and renders.
         self.update_fps(dt_sec);
         self.advance_composition(dt_sec);
-        self.started |= !*self.paused.borrow();
+        if !*self.paused.borrow() {
+            *self.started.borrow_mut() = true;
+        }
         self.apply_input_commands();
         self.sync_harmonic_drift_hint();
         self.update_pulses(dt_sec);

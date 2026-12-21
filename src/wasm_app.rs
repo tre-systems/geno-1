@@ -123,22 +123,62 @@ async fn build_audio_and_engine() -> anyhow::Result<InitParts> {
     })
 }
 
-fn wire_overlay_buttons(audio_ctx: &web::AudioContext, paused: &Rc<RefCell<bool>>) {
-    if let Some(doc2) = dom::window_document() {
-        let dismiss = |id: &str| {
-            let paused = paused.clone();
-            let audio_ctx = audio_ctx.clone();
-            dom::add_click_listener(&doc2, id, move || {
-                *paused.borrow_mut() = false;
-                _ = audio_ctx.resume();
-                if let Some(d2) = dom::window_document() {
-                    overlay::hide(&d2);
-                }
-            });
-        };
-        dismiss("overlay-ok");
-        dismiss("overlay-close");
+fn wire_overlay_dialog(
+    audio_ctx: &web::AudioContext,
+    paused: &Rc<RefCell<bool>>,
+    started: &Rc<RefCell<bool>>,
+) {
+    let Some(doc) = dom::window_document() else {
+        return;
+    };
+
+    // Resume AudioContext synchronously inside user gestures so Safari/Chrome
+    // unlock audio before the dialog's queued `close` event runs.
+    for id in ["overlay-ok", "overlay-close"] {
+        let audio_ctx = audio_ctx.clone();
+        dom::add_click_listener(&doc, id, move || {
+            _ = audio_ctx.resume();
+        });
     }
+
+    let Some(dialog_el) = doc.get_element_by_id("start-overlay") else {
+        return;
+    };
+
+    for event_name in ["cancel", "pointerup"] {
+        let audio_ctx = audio_ctx.clone();
+        let closure = wasm_bindgen::closure::Closure::wrap(Box::new(move || {
+            _ = audio_ctx.resume();
+        }) as Box<dyn FnMut()>);
+        _ = dialog_el
+            .add_event_listener_with_callback(event_name, closure.as_ref().unchecked_ref());
+        closure.forget();
+    }
+
+    let paused = paused.clone();
+    let started = started.clone();
+    let audio_ctx = audio_ctx.clone();
+    let dialog_for_close = dialog_el.clone();
+    let close_closure = wasm_bindgen::closure::Closure::wrap(Box::new(move || {
+        let return_value = dialog_for_close
+            .dyn_ref::<web::HtmlDialogElement>()
+            .map(|d| {
+                let value = d.return_value();
+                d.set_return_value("");
+                value
+            })
+            .unwrap_or_default();
+
+        let explicit_button = matches!(return_value.as_str(), "start" | "close");
+        let first_dismiss = !*started.borrow();
+        if explicit_button || first_dismiss {
+            *paused.borrow_mut() = false;
+            *started.borrow_mut() = true;
+            _ = audio_ctx.resume();
+        }
+    }) as Box<dyn FnMut()>);
+    _ = dialog_el.add_event_listener_with_callback("close", close_closure.as_ref().unchecked_ref());
+    close_closure.forget();
 }
 
 #[wasm_bindgen(start)]
@@ -193,7 +233,8 @@ async fn init() -> anyhow::Result<()> {
                     }
                 };
 
-                wire_overlay_buttons(&audio_ctx, &paused);
+                let started = Rc::new(RefCell::new(false));
+                wire_overlay_dialog(&audio_ctx, &paused, &started);
 
                 // FX buses
                 let fx = match audio::build_fx_buses(&audio_ctx) {
@@ -362,7 +403,7 @@ async fn init() -> anyhow::Result<()> {
                         ripple_index: 0,
                     },
                     fps_ema: fps_ema.clone(),
-                    started: false,
+                    started,
                 }));
                 // Start RAF loop
                 frame::start_loop(frame_ctx);
